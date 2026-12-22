@@ -1,4 +1,5 @@
 // The two cricket-specific pieces: a scoreboard for numbers, and "overs" for progress.
+import { ScoreFlip } from "./motion";
 
 export type Score = { label: string; value: string; sub?: string };
 
@@ -12,7 +13,7 @@ export function Scoreboard({ title, scores }: { title: string; scores: Score[] }
           <div key={s.label} className="score">
             <dt>{s.label}</dt>
             <dd>
-              <span className="score-value">{s.value}</span>
+              <span className="score-value"><ScoreFlip value={s.value} /></span>
               {s.sub && <span className="score-sub">{s.sub}</span>}
             </dd>
           </div>

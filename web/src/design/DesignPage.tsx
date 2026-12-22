@@ -1,7 +1,7 @@
 import { useState } from "react";
 import {
-  Avatar, Badge, Button, Card, Checkbox, EmptyState, IconButton, ListRow, Overs, Scoreboard,
-  Segmented, Select, Sheet, Switch, TextArea, TextField, Toast,
+  Avatar, Badge, BallSpinner, Button, Card, Checkbox, EmptyState, IconButton, ListRow, Overs, Scoreboard,
+  Segmented, Select, Sheet, SixHit, Stumps, Switch, TextArea, TextField, UndoDelivery,
 } from "./components";
 import { useTheme, type ThemeChoice } from "./theme";
 
@@ -23,6 +23,18 @@ export function DesignPage() {
   const [tasks, setTasks] = useState([true, true, false]);
   const [sheet, setSheet] = useState(false);
   const [draft, setDraft] = useState("Hey Rahul! Yes, I'll send the notes tonight after 9. Good luck tomorrow!");
+  // The approve sequence: review -> hit (six) -> sending (undo delivery) -> sent (bails fly)
+  const [phase, setPhase] = useState<"review" | "hit" | "sending" | "sent">("review");
+  const [handled, setHandled] = useState(12);
+  const [drafting, setDrafting] = useState(false);
+  const approve = () => {
+    setPhase("hit");
+    setTimeout(() => setPhase((p) => (p === "hit" ? "sending" : p)), 700);
+  };
+  const sayChange = () => {
+    setDrafting(true);
+    setTimeout(() => setDrafting(false), 1600);
+  };
 
   return (
     <div className="ds">
@@ -42,7 +54,7 @@ export function DesignPage() {
         <Scoreboard
           title="Today"
           scores={[
-            { label: "Replies handled", value: "12" },
+            { label: "Replies handled", value: String(handled) },
             { label: "Time saved", value: "36", sub: "min" },
             { label: "Unbeaten streak", value: "5", sub: "days" },
           ]}
@@ -50,8 +62,19 @@ export function DesignPage() {
       </header>
 
       <main className="ds-main">
-        <Section title="A reply to review" note="The most important card on a screen gets the ball seam.">
-          <Card seam>
+        <Section title="A reply to review" note="Tap Approve: the ball is hit for six, then rolls down the pitch while you can still undo.">
+          {phase === "sent" ? (
+            <Card>
+              <div className="ds-cleared">
+                <Stumps fly />
+                <h3>All replies handled</h3>
+                <p className="muted">Sent to Rahul. Back to the books.</p>
+                <Button size="sm" icon="undo" onClick={() => setPhase("review")}>Play it again</Button>
+              </div>
+            </Card>
+          ) : phase !== "sending" && (
+          <Card seam className={phase === "hit" ? "card-leaving" : ""}>
+            <SixHit play={phase === "hit"} />
             <div className="ds-card-head">
               <Avatar name="Rahul Mehta" />
               <div className="ds-card-who">
@@ -61,15 +84,22 @@ export function DesignPage() {
               <Badge tone="success">High confidence</Badge>
             </div>
             <p className="ds-quote">Bro can you share the DBMS notes before tomorrow?</p>
-            <TextArea label="Aide's draft" value={draft} onChange={(e) => setDraft(e.target.value)} />
+            <TextArea label="Aide's draft" value={draft} onChange={(e) => setDraft(e.target.value)} disabled={drafting} />
             <div className="ds-actions">
+              {drafting && <BallSpinner label="Drafting…" />}
               <Button variant="ghost" icon="clock">Later</Button>
               <Button variant="ghost">Skip</Button>
-              <Button icon="mic">Say a change</Button>
-              <Button variant="primary" icon="send">Approve</Button>
+              <Button icon="mic" onClick={sayChange} disabled={drafting}>Say a change</Button>
+              <Button variant="primary" icon="send" onClick={approve} disabled={phase !== "review" || drafting}>Approve</Button>
             </div>
           </Card>
-          <Toast action="Undo">Sending to Rahul in 5s…</Toast>
+          )}
+          {phase === "sending" && (
+            <UndoDelivery seconds={5} onUndo={() => setPhase("review")}
+              onDone={() => { setPhase("sent"); setHandled((n) => n + 1); }}>
+              Sending to Rahul…
+            </UndoDelivery>
+          )}
         </Section>
 
         <Section title="Today's study" note="Progress shown as balls in an over: done, current, still to bowl.">

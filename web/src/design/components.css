@@ -81,9 +81,9 @@
   border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow);
 }
 /* The ball's seam: a red line with white stitches, across the top of the card. */
-.card-seam { overflow: hidden; padding-top: calc(var(--space-5) + 6px); }
+.card-seam { padding-top: calc(var(--space-5) + 6px); } /* no overflow:hidden, so a six can leave the card */
 .card-seam::before {
-  content: ""; position: absolute; inset: 0 0 auto 0; height: 6px; background:
+  content: ""; position: absolute; inset: -1px -1px auto -1px; height: 7px; border-radius: var(--radius-lg) var(--radius-lg) 0 0; background:
     repeating-linear-gradient(90deg, transparent 0 6px, var(--surface) 6px 10px) center / 100% 2px no-repeat,
     var(--ball);
 }
