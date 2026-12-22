@@ -13,7 +13,7 @@ from ..db.store import iso, utcnow
 from .. import services
 from ..services import Services, clean_list, norm
 from .deps import LaptopOnly, Svc, not_found
-from .schemas import Activity, Health, Profile
+from .schemas import Activity, AutoSend, Health, Learned, Profile, Rules
 
 log = logging.getLogger("aide.settings")
 router = APIRouter(prefix="/api")
@@ -67,7 +67,7 @@ def activity(s: Svc, limit: int = Query(default=100, ge=1, le=500)) -> list[Acti
 
 
 @router.get("/learned")
-def learned(s: Svc):
+def learned(s: Svc) -> list[Learned]:
     return [{"id": r["id"], "from": r["sender"], "channel": r["channel"], "group": r["group_name"],
              "message": r["message"], "aiDraft": r["ai_draft"], "reply": r["reply"], "at": r["created_at"]}
             for r in s.db.list_learned()]
@@ -112,12 +112,12 @@ def rules_json(r: dict) -> dict:
 
 
 @router.get("/rules")
-def get_rules():
+def get_rules() -> Rules:
     return rules_json(load_rules())
 
 
 @router.put("/rules")
-def put_rules(body: RulesIn):
+def put_rules(body: RulesIn) -> Rules:
     """Edit what each bucket covers. These guide Claude's labels; the safety rules
     (money, deadlines, personal info) are enforced in code and always apply."""
     r = load_rules()
@@ -134,12 +134,12 @@ def autosend_json(s: Services) -> dict:
 
 
 @router.get("/autosend")
-def get_autosend(s: Svc):
+def get_autosend(s: Svc) -> AutoSend:
     return autosend_json(s)
 
 
 @router.put("/autosend", dependencies=[LaptopOnly])
-def put_autosend(body: AutoSendIn, s: Svc):
+def put_autosend(body: AutoSendIn, s: Svc) -> AutoSend:
     a = s.autosend()
     if body.enabled is not None:
         a["enabled"] = body.enabled

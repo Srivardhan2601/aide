@@ -1,7 +1,6 @@
 """Gmail: read new mail into the approval queue, send approved replies in the same thread.
 
-Off unless AIDE_GMAIL=on and you've signed in once with `python gmail_auth.py`
-(see GMAIL_SETUP.md). Nothing is ever sent without your approval: an incoming email
+Connected from the Setup screen (aide/api/setup.py). Nothing is ever sent without your approval: an incoming email
 becomes a pending draft like any other message, and only an approved reply goes out,
 after the undo window.
 
@@ -28,7 +27,10 @@ SCOPES = [
 ]
 SECRETS_DIR = DATA_DIR / "secrets"              # Google sign-in; never in backups
 CREDENTIALS_FILE = SECRETS_DIR / "credentials.json"  # OAuth client, downloaded from Google Cloud
-TOKEN_FILE = SECRETS_DIR / "token.json"              # created by gmail_auth.py
+TOKEN_FILE = SECRETS_DIR / "token.json"              # saved after you sign in
+
+GOOGLE_AUTH = ("https://accounts.google.com/o/oauth2/auth", "https://accounts.google.com/o/oauth2/v2/auth")
+GOOGLE_TOKEN = ("https://oauth2.googleapis.com/token", "https://accounts.google.com/o/oauth2/token")
 
 # Recent unread mail in the primary inbox. Promotions/social/updates are skipped.
 DEFAULT_QUERY = "in:inbox is:unread newer_than:2d -category:promotions -category:social -category:updates"
@@ -154,25 +156,57 @@ class Gmail:
         return sent.get("id", "")
 
 
-def connect() -> Gmail | None:
-    """Build a real client from secrets/token.json, or return None with a clear log line."""
-    if not TOKEN_FILE.exists():
-        log.warning("AIDE_GMAIL=on but %s is missing. Run `python gmail_auth.py` first (see GMAIL_SETUP.md).", TOKEN_FILE)
-        return None
-    try:
-        from google.auth.transport.requests import Request
-        from google.oauth2.credentials import Credentials
-        from googleapiclient.discovery import build
-    except ImportError:
-        log.error("Gmail libraries aren't installed. Run `pip install -r requirements.txt`.")
-        return None
+class SignInExpired(Exception):
+    """Google no longer accepts the saved sign-in; you have to sign in again."""
 
-    creds = Credentials.from_authorized_user_file(str(TOKEN_FILE), SCOPES)
-    if not creds.valid:
-        if creds.expired and creds.refresh_token:
+
+def connect() -> Gmail | None:
+    """A client from the saved sign-in, or None if you haven't signed in. Raises SignInExpired."""
+    if not TOKEN_FILE.exists():
+        return None
+    from google.auth.exceptions import RefreshError
+    from google.auth.transport.requests import Request
+    from google.oauth2.credentials import Credentials
+    from googleapiclient.discovery import build
+
+    try:
+        creds = Credentials.from_authorized_user_file(str(TOKEN_FILE), SCOPES)
+        if not creds.valid:
+            if not (creds.expired and creds.refresh_token):
+                raise SignInExpired
             creds.refresh(Request())
-            Path(TOKEN_FILE).write_text(creds.to_json(), encoding="utf-8")
-        else:
-            log.error("Gmail sign-in has expired. Run `python gmail_auth.py` again.")
-            return None
+            save_private(TOKEN_FILE, creds.to_json())
+    except (RefreshError, ValueError) as e:  # ValueError: the saved file is damaged
+        raise SignInExpired from e
     return Gmail(build("gmail", "v1", credentials=creds, cache_discovery=False))
+
+
+def save_private(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.touch(mode=0o600)
+    path.write_text(text, encoding="utf-8")
+
+
+def check_client_file(data) -> str | None:
+    """What's wrong with an uploaded Google sign-in file, or None if it's right."""
+    app = data.get("installed") if isinstance(data, dict) else None
+    if not isinstance(app, dict):
+        if isinstance(data, dict) and "web" in data:
+            return 'That file is for a web app. In Google Cloud, create the client again as a "Desktop app".'
+        return "That isn't the file from Google Cloud. Use Download JSON on your OAuth client."
+    if not all(isinstance(app.get(k), str) and app[k] for k in ("client_id", "client_secret")):
+        return "That file is missing its client ID or secret. Download it again from Google Cloud."
+    # The sign-in is sent to these addresses, so they must really be Google's.
+    if app.get("auth_uri") not in GOOGLE_AUTH or app.get("token_uri") not in GOOGLE_TOKEN:
+        return "That file doesn't point to Google's sign-in, so Aide won't use it."
+    return None
+
+
+def sign_in(timeout: int = 300) -> None:
+    """Open Google's sign-in in this computer's browser and wait for it. Saves the result to TOKEN_FILE."""
+    from google_auth_oauthlib.flow import InstalledAppFlow
+
+    flow = InstalledAppFlow.from_client_secrets_file(str(CREDENTIALS_FILE), SCOPES)
+    creds = flow.run_local_server(port=0, prompt="consent", timeout_seconds=timeout,
+                                  success_message="Gmail is connected. You can close this tab and go back to Aide.")
+    save_private(TOKEN_FILE, creds.to_json())

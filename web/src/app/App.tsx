@@ -3,13 +3,17 @@ import { BallSpinner, Button, Card, EmptyState, Icon, Segmented, Toast, type Ico
 import { useTheme, type ThemeChoice } from "../design/theme";
 import { ApprovalsScreen } from "../features/approvals/ApprovalsScreen";
 import { HomeHero, HomeScreen } from "../features/home/HomeScreen";
+import { SettingsScreen } from "../features/settings/SettingsScreen";
+import { SetupScreen } from "../features/setup/SetupScreen";
+import { TasksScreen } from "../features/tasks/TasksScreen";
 import { Link, usePath } from "./route";
 import { SKIP_UNDO_MS, useAide } from "./useAide";
 
-// Screens appear here as they're built (Tasks and Settings are next).
 const TABS: { to: string; label: string; icon: IconName }[] = [
   { to: "/", label: "Home", icon: "home" },
   { to: "/approvals", label: "Approvals", icon: "chat" },
+  { to: "/tasks", label: "Tasks", icon: "calendar" },
+  { to: "/settings", label: "Settings", icon: "sliders" },
 ];
 
 export function App() {
@@ -17,14 +21,16 @@ export function App() {
   const [theme, setTheme] = useTheme();
   const { data, offline, notice, dismiss, refresh, actions } = useAide();
   const waiting = data?.pending.length ?? 0;
-  const tab = TABS.find((t) => t.to === path);
+  const here = path === "/setup" ? "/settings" : path; // Setup is part of Settings
+  const tab = TABS.find((t) => t.to === here);
+  const title = path === "/setup" ? "Setup" : tab?.label ?? "Not found";
 
   // Moving to another screen: name it, and start screen readers and the keyboard at its top.
   const main = useRef<HTMLElement>(null);
   const first = useRef(true);
   useEffect(() => {
-    document.title = `${waiting ? `(${waiting}) ` : ""}${tab?.label ?? "Not found"} · Aide`;
-  }, [tab, waiting]);
+    document.title = `${waiting ? `(${waiting}) ` : ""}${title} · Aide`;
+  }, [title, waiting]);
   useEffect(() => {
     if (!first.current) main.current?.focus();
     first.current = false;
@@ -49,7 +55,7 @@ export function App() {
 
       <nav className="tabs" aria-label="Main">
         {TABS.map((t) => (
-          <Link key={t.to} to={t.to} className="tab" aria-current={t.to === path ? "page" : undefined}>
+          <Link key={t.to} to={t.to} className="tab" aria-current={t.to === here ? "page" : undefined}>
             <Icon name={t.icon} />
             {t.label}
             {t.to === "/approvals" && waiting > 0 && <span className="tab-count" aria-label={`${waiting} waiting`}>{waiting}</span>}
@@ -68,6 +74,9 @@ export function App() {
         )}
         {data && path === "/" && <HomeScreen data={data} actions={actions} />}
         {data && path === "/approvals" && <ApprovalsScreen data={data} actions={actions} />}
+        {data && path === "/tasks" && <TasksScreen actions={actions} />}
+        {data && path === "/settings" && <SettingsScreen data={data} actions={actions} />}
+        {data && path === "/setup" && <SetupScreen data={data} actions={actions} />}
         {!tab && <Card><EmptyState title="Nothing here"><Link to="/">Go to Home</Link></EmptyState></Card>}
       </main>
 

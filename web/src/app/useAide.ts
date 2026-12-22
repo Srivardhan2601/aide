@@ -2,7 +2,7 @@
 // It lives above the screens, so an undo keeps counting while you move between them.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError, type Tone } from "../api/client";
-import type { Approval, Brief, Deadline, Health, Profile, Stats } from "../api/schema";
+import type { Approval, Brief, Deadline, Health, Profile, Setup, Stats } from "../api/schema";
 import { channelName } from "./format";
 
 const REFRESH_MS = 5000;
@@ -10,7 +10,7 @@ export const SKIP_UNDO_MS = 5000;
 
 export type Data = {
   pending: Approval[]; sending: Approval[]; snoozed: Approval[];
-  brief: Brief; stats: Stats; profile: Profile; health: Health;
+  brief: Brief; stats: Stats; profile: Profile; health: Health; setup: Setup;
 };
 export type Notice = { id: number; text: string; undo?: () => void };
 
@@ -28,11 +28,11 @@ export function useAide() {
   const refresh = useCallback(async () => {
     const mine = ++latest.current; // only the newest refresh counts, so a slow old answer can't undo a new one
     try {
-      const [pending, sending, snoozed, brief, stats, profile, health] = await Promise.all([
-        api.pending(), api.sending(), api.snoozed(), api.brief(), api.stats(), api.profile(), api.health(),
+      const [pending, sending, snoozed, brief, stats, profile, health, setup] = await Promise.all([
+        api.pending(), api.sending(), api.snoozed(), api.brief(), api.stats(), api.profile(), api.health(), api.setup(),
       ]);
       if (mine !== latest.current) return;
-      setData({ pending, sending, snoozed, brief, stats, profile, health });
+      setData({ pending, sending, snoozed, brief, stats, profile, health, setup });
       setOffline(null);
     } catch (e) {
       if (mine === latest.current) setOffline(message(e));
@@ -69,6 +69,9 @@ export function useAide() {
     const unskip = (id: number) => setSkipped((old) => new Set([...old].filter((x) => x !== id)));
 
     return {
+      run: act,
+      refresh,
+      say,
       save: (id: number, draft: string) => act(() => api.edit(id, draft)),
       approve: (id: number, draft: string, hold: Promise<unknown>) =>
         act(() => Promise.all([api.approve(id, draft), hold])), // `hold` lets the six leave the card first

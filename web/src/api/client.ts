@@ -1,5 +1,7 @@
 // Every call the app makes to the Aide server. Types come from the server itself (schema.ts).
-import type { Activity, Approval, Brief, Deadline, Health, Profile, Stats } from "./schema";
+import type {
+  Activity, Approval, AutoSend, Brief, Deadline, Health, Learned, Profile, Quiet, Rules, Setup, SetupStep, Stats, Study,
+} from "./schema";
 
 export class ApiError extends Error {
   /** `status` is 0 when the server couldn't be reached at all. */
@@ -19,13 +21,16 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   } catch {
     throw new ApiError(0, "Can't reach Aide. Is it running on your laptop?");
   }
-  const data = await res.json().catch(() => null);
+  const data = res.status === 204 ? undefined : await res.json().catch(() => null);
   if (!res.ok) {
     // FastAPI sends a sentence for our own errors, and a list for badly formed input.
     throw new ApiError(res.status, typeof data?.detail === "string" ? data.detail : `Something went wrong (${res.status}).`);
   }
   return data as T;
 }
+
+export type NewDeadline = Pick<Deadline, "title" | "kind" | "dueDate" | "dueTime">;
+export type NewSubject = { name: string; examDate: string; topics: string[]; minutesPerTopic: number };
 
 export type Tone = "shorter" | "warmer" | "formal";
 
@@ -48,5 +53,29 @@ export const api = {
   profile: () => call<Profile>("GET", "/profile"),
   health: () => call<Health>("GET", "/health"),
   tickDeadline: (id: number, done: boolean) => call<Deadline>("PATCH", `/deadlines/${id}`, { done }),
-  tickStudy: (id: number, done: boolean) => call<unknown>("PATCH", `/study/sessions/${id}`, { done }),
+  deadlines: () => call<Deadline[]>("GET", "/deadlines?include_done=true"),
+  addDeadline: (d: NewDeadline) => call<Deadline>("POST", "/deadlines", d),
+  editDeadline: (id: number, d: NewDeadline) => call<Deadline>("PATCH", `/deadlines/${id}`, d),
+  deleteDeadline: (id: number) => call<void>("DELETE", `/deadlines/${id}`),
+  study: () => call<Study>("GET", "/study"),
+  addSubject: (s: NewSubject) => call<Study>("POST", "/study/subjects", s),
+  editSubject: (id: number, s: NewSubject) => call<Study>("PATCH", `/study/subjects/${id}`, s),
+  deleteSubject: (id: number) => call<Study>("DELETE", `/study/subjects/${id}`),
+  studyTime: (dailyMinutes: number) => call<Study>("PUT", "/study/settings", { dailyMinutes }),
+  replan: () => call<Study>("POST", "/study/replan"),
+  tickStudy: (id: number, done: boolean) => call<Study>("PATCH", `/study/sessions/${id}`, { done }),
+  editProfile: (p: { formOfAddress: string; availability: string }) => call<Profile>("PATCH", "/profile", p),
+  quiet: (q: { until?: string | null; allow?: string[] }) => call<Quiet>("PUT", "/quiet", q),
+  rules: () => call<Rules>("GET", "/rules"),
+  editRules: (r: Omit<Rules, "hardRules">) => call<Rules>("PUT", "/rules", r),
+  autoSend: () => call<AutoSend>("GET", "/autosend"),
+  editAutoSend: (a: { enabled?: boolean; dailyCap?: number }) => call<AutoSend>("PUT", "/autosend", a),
+  learned: () => call<Learned[]>("GET", "/learned"),
+  forget: (id: number) => call<void>("DELETE", `/learned/${id}`),
+  restore: (backup: unknown) => call<{ safetyCopy: string }>("POST", "/backup/restore", backup),
+  setup: () => call<Setup>("GET", "/setup"),
+  checkClaude: () => call<SetupStep>("POST", "/setup/claude/check"),
+  gmailFile: (file: unknown) => call<Setup>("PUT", "/setup/gmail/file", { file }),
+  gmailSignIn: () => call<Setup>("POST", "/setup/gmail/signin"),
+  gmailDisconnect: () => call<Setup>("POST", "/setup/gmail/disconnect"),
 };

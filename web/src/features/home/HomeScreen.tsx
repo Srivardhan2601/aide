@@ -31,6 +31,7 @@ export function HomeScreen({ data, actions }: { data: Data; actions: Actions }) 
       {brief.quiet.active && brief.quiet.until && (
         <p className="banner" role="status">Quiet mode until {when(brief.quiet.until)}. {brief.quiet.held} waiting.</p>
       )}
+      <SetupNudge setup={data.setup} />
       <section className="stack" aria-labelledby="next">
         <div className="section-head">
           <h2 id="next">Next reply</h2>
@@ -48,6 +49,15 @@ export function HomeScreen({ data, actions }: { data: Data; actions: Actions }) 
       <ComingUp data={data} actions={actions} />
     </>
   );
+}
+
+/** One line until everything is connected; louder when something that worked has stopped. */
+function SetupNudge({ setup }: { setup: Data["setup"] }) {
+  const broken = [setup.claude, setup.gmail].find((s) => s.state === "problem");
+  if (broken) return <p className="banner banner-bad" role="alert">{broken.detail} <Link to="/setup">Fix it in Setup</Link></p>;
+  const left = [setup.claude, setup.about].filter((s) => s.state !== "done").length + (setup.gmail.state === "connected" ? 0 : 1);
+  if (!left) return null;
+  return <p className="banner">{left === 1 ? "1 thing" : `${left} things`} left to set up. <Link to="/setup">Open Setup</Link></p>;
 }
 
 function Study({ sessions, actions }: { sessions: Data["brief"]["study"]; actions: Actions }) {

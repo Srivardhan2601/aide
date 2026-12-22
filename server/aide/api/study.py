@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from ..db.store import iso, utcnow
 from ..services import Services, clean_list
 from .deps import Svc, not_found
+from .schemas import Study
 
 router = APIRouter(prefix="/api/study")
 
@@ -64,12 +65,12 @@ def study_json(s: Services) -> dict:
 
 
 @router.get("")
-def get_study(s: Svc):
+def get_study(s: Svc) -> Study:
     return study_json(s)
 
 
 @router.post("/subjects", status_code=201)
-def add_subject(body: SubjectIn, s: Svc):
+def add_subject(body: SubjectIn, s: Svc) -> Study:
     with s.db.lock:
         s.db.conn.execute(
             "INSERT INTO study_subjects (name, exam_date, topics, minutes_per_topic, created_at) VALUES (?, ?, ?, ?, ?)",
@@ -81,7 +82,7 @@ def add_subject(body: SubjectIn, s: Svc):
 
 
 @router.patch("/subjects/{subject_id}")
-def edit_subject(subject_id: int, body: SubjectPatch, s: Svc):
+def edit_subject(subject_id: int, body: SubjectPatch, s: Svc) -> Study:
     fields = {}
     for k in body.model_fields_set:
         v = getattr(body, k)
@@ -103,7 +104,7 @@ def edit_subject(subject_id: int, body: SubjectPatch, s: Svc):
 
 
 @router.delete("/subjects/{subject_id}")
-def delete_subject(subject_id: int, s: Svc):
+def delete_subject(subject_id: int, s: Svc) -> Study:
     with s.db.lock:
         s.db.conn.execute("DELETE FROM study_sessions WHERE subject_id = ?", (subject_id,))
         cur = s.db.conn.execute("DELETE FROM study_subjects WHERE id = ?", (subject_id,))
@@ -115,14 +116,14 @@ def delete_subject(subject_id: int, s: Svc):
 
 
 @router.put("/settings")
-def put_study_settings(body: StudySettingsIn, s: Svc):
+def put_study_settings(body: StudySettingsIn, s: Svc) -> Study:
     s.db.set_setting("study", {"daily_minutes": body.daily_minutes})
     s.replan()
     return study_json(s)
 
 
 @router.patch("/sessions/{session_id}")
-def tick_session(session_id: int, body: SessionPatch, s: Svc):
+def tick_session(session_id: int, body: SessionPatch, s: Svc) -> Study:
     with s.db.lock:
         cur = s.db.conn.execute("UPDATE study_sessions SET done = ? WHERE id = ?", (int(body.done), session_id))
         s.db.conn.commit()
@@ -132,6 +133,6 @@ def tick_session(session_id: int, body: SessionPatch, s: Svc):
 
 
 @router.post("/replan")
-def post_replan(s: Svc):
+def post_replan(s: Svc) -> Study:
     s.replan()
     return study_json(s)

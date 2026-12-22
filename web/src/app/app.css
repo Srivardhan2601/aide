@@ -85,3 +85,21 @@
 .due + .due { border-top: 1px solid var(--border); }
 .due-when { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); }
 @media (max-width: 559px) { .due-when { padding: 0 0 var(--space-3) 36px; } }
+
+/* ---------- Forms, settings and setup ---------- */
+.form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.form-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.form-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
+.wrap { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.screen-head-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.screen > .btn { justify-self: start; }
+.banner a, .link-btn { color: inherit; text-decoration: underline; }
+.link-btn { padding: 0; border: 0; background: none; font-weight: 700; }
+a.btn { text-decoration: none; }
+summary { padding: var(--space-2) 0; cursor: pointer; font-weight: 600; color: var(--outfield); }
+.plain-list { display: grid; gap: var(--space-2); margin: 0 0 var(--space-3); padding-left: var(--space-5); font-size: var(--text-sm); }
+.plain-list a { color: var(--outfield); font-weight: 600; }
+code { padding: 1px 6px; border-radius: var(--radius-sm); background: var(--surface-2); font-size: 0.875em; }
+.learned { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) 0; overflow-wrap: anywhere; }
+.learned + .learned { border-top: 1px solid var(--border); }
+.learned > div { min-width: 0; }

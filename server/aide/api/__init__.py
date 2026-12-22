@@ -13,10 +13,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from ..channels import gmail as gmail_mod
 from ..config import Settings
 from ..services import Services
-from . import approvals, food, people, settings as settings_routes, study, tasks, voice
+from . import approvals, food, people, settings as settings_routes, setup, study, tasks, voice
 from .security import LOCAL_ORIGIN, make_guard
 
 log = logging.getLogger("aide")
@@ -24,9 +23,9 @@ log = logging.getLogger("aide")
 
 def create_app(settings: Settings | None = None, drafter=None, gmail=None) -> FastAPI:
     settings = settings or Settings.from_env()
-    if gmail is None and settings.gmail:
-        gmail = gmail_mod.connect()  # None (with a clear log line) if not signed in yet
     services = Services(settings, drafter=drafter, gmail=gmail)
+    if gmail is None and settings.gmail:
+        services.connect_gmail()
 
     async def send_loop():
         while True:
@@ -38,18 +37,15 @@ def create_app(settings: Settings | None = None, drafter=None, gmail=None) -> Fa
 
     async def gmail_loop():
         while True:
-            try:
-                n = await asyncio.to_thread(services.poll_gmail)
-                if n:
-                    log.info("Queued %s new email(s) from Gmail.", n)
-            except Exception:  # noqa: BLE001 - a network blip shouldn't stop the app
-                log.exception("Gmail check failed; will retry.")
+            n = await asyncio.to_thread(services.check_gmail)  # nothing to do until Gmail is connected in Setup
+            if n:
+                log.info("Queued %s new email(s) from Gmail.", n)
             await asyncio.sleep(settings.gmail_poll_seconds)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         running = [asyncio.create_task(send_loop())]
-        if services.gmail is not None and settings.gmail_poll_seconds > 0:  # 0 = manual checks only (tests)
+        if settings.gmail_poll_seconds > 0:  # 0 = manual checks only (tests)
             running.append(asyncio.create_task(gmail_loop()))
         log.info("Aide ready. Drafter: %s. Gmail: %s. Undo window: %ss. DB: %s", services.drafter.kind,
                  "connected" if services.gmail is not None else "off", settings.undo_seconds, settings.db_path)
@@ -65,7 +61,7 @@ def create_app(settings: Settings | None = None, drafter=None, gmail=None) -> Fa
     app.middleware("http")(make_guard(settings.cors_origins))
     app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_origin_regex=LOCAL_ORIGIN.pattern,
                        allow_methods=["*"], allow_headers=["*"])
-    for module in (approvals, tasks, study, people, food, voice, settings_routes):
+    for module in (approvals, tasks, study, people, food, voice, settings_routes, setup):
         app.include_router(module.router)
 
     # The built React app (web/dist). Unknown paths get index.html so the app's own routes work on reload.

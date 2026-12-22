@@ -91,3 +91,63 @@ Activity = TypedDict("Activity", {
     "id": int, "channel": str, "from": str, "status": Literal["sent", "skipped"], "text": str, "original": str,
     "at": str, "transport": str | None, "edited": bool, "learned": bool, "auto": bool,
 })  # transport "mock" = recorded here only; the channel isn't connected
+
+
+class Rules(TypedDict):
+    auto: list[str]
+    ask: list[str]
+    never: list[str]
+    hardRules: list[str]
+
+
+class AutoSend(TypedDict):
+    enabled: bool
+    dailyCap: int
+    sentToday: int
+
+
+Learned = TypedDict("Learned", {"id": int, "from": str, "channel": str, "group": str, "message": str,
+                                "aiDraft": str, "reply": str, "at": str})
+
+
+class StudySettings(TypedDict):
+    dailyMinutes: int
+
+
+class Subject(TypedDict):
+    id: int
+    name: str
+    examDate: str
+    topics: list[str]
+    minutesPerTopic: int
+
+
+class ExamSuggestion(TypedDict):
+    title: str
+    dueDate: str
+
+
+class Study(TypedDict):
+    settings: StudySettings
+    subjects: list[Subject]
+    sessions: list[StudySession]
+    today: list[StudySession]
+    warnings: list[str]
+    suggestions: list[ExamSuggestion]
+
+
+class SetupStep(TypedDict):
+    state: Literal["done", "todo", "problem"]
+    detail: str
+
+
+class GmailSetup(TypedDict):
+    state: Literal["needs_file", "needs_signin", "waiting", "connected", "problem"]
+    detail: str
+    lastCheck: str | None
+
+
+class Setup(TypedDict):
+    claude: SetupStep
+    about: SetupStep
+    gmail: GmailSetup

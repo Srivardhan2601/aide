@@ -69,7 +69,12 @@ export function ApprovalCard({ approval: a, actions, connected, examDate, seam }
       <TextArea label="Aide's draft" value={draft} maxLength={10_000} onChange={(e) => setDraft(e.target.value)} onBlur={save}
         disabled={busy !== null} error={draft.trim() ? undefined : "Write a reply, or skip this one."}
         hint={a.reason || undefined} />
-      {!connected && <p className="reply-note">{channelName(a.channel)} isn't connected yet, so approving saves this reply but doesn't send it.</p>}
+      {!connected && (
+        <p className="reply-note">
+          {a.channel === "gmail" ? "Gmail isn't connected, so this can't be sent yet. Connect it in Settings, under Setup."
+            : `${channelName(a.channel)} isn't connected yet, so approving saves this reply but doesn't send it.`}
+        </p>
+      )}
       <div className="reply-actions">
         {busy === "drafting" && <BallSpinner label="Drafting…" />}
         <Button variant="ghost" icon="clock" disabled={busy !== null} onClick={() => setSheet("later")}>Later</Button>

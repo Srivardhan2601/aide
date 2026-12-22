@@ -35,6 +35,12 @@ export type Approval = {
   urgent: boolean;
 };
 
+export type AutoSend = {
+  enabled: boolean;
+  dailyCap: number;
+  sentToday: number;
+};
+
 export type Brief = {
   date: string;
   headline: string;
@@ -64,12 +70,34 @@ export type Deadline = {
   done: boolean;
 };
 
+export type ExamSuggestion = {
+  title: string;
+  dueDate: string;
+};
+
+export type GmailSetup = {
+  state: "needs_file" | "needs_signin" | "waiting" | "connected" | "problem";
+  detail: string;
+  lastCheck: string | null;
+};
+
 export type Health = {
   ok: boolean;
   drafter: string;
   model: string | null;
   gmail: boolean;
   undoSeconds: number;
+};
+
+export type Learned = {
+  id: number;
+  from: string;
+  channel: string;
+  group: string;
+  message: string;
+  aiDraft: string;
+  reply: string;
+  at: string;
 };
 
 export type Profile = {
@@ -89,12 +117,39 @@ export type Quiet = {
   held: number;
 };
 
+export type Rules = {
+  auto: string[];
+  ask: string[];
+  never: string[];
+  hardRules: string[];
+};
+
+export type Setup = {
+  claude: SetupStep;
+  about: SetupStep;
+  gmail: GmailSetup;
+};
+
+export type SetupStep = {
+  state: "done" | "todo" | "problem";
+  detail: string;
+};
+
 export type Stats = {
   handledToday: number;
   pending: number;
   timeSavedMinutes: number;
   streakDays: number;
   timeSavedWeek: number[];
+};
+
+export type Study = {
+  settings: StudySettings;
+  subjects: Subject[];
+  sessions: StudySession[];
+  today: StudySession[];
+  warnings: string[];
+  suggestions: ExamSuggestion[];
 };
 
 export type StudySession = {
@@ -106,4 +161,16 @@ export type StudySession = {
   day: string;
   minutes: number;
   done: boolean;
+};
+
+export type StudySettings = {
+  dailyMinutes: number;
+};
+
+export type Subject = {
+  id: number;
+  name: string;
+  examDate: string;
+  topics: string[];
+  minutesPerTopic: number;
 };

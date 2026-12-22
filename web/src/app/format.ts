@@ -45,3 +45,12 @@ const CHANNELS: Record<string, string> = {
   telegram: "Telegram", slack: "Slack", linkedin: "LinkedIn", calendar: "Calendar",
 };
 export const channelName = (c: string) => CHANNELS[c] ?? c;
+
+/** A local calendar day as YYYY-MM-DD, `days` from today. */
+export function isoDay(days = 0, now = new Date()): string {
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + days);
+  return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
+}
+
+/** "One per line" boxes, and back to a list. */
+export const lines = (text: string) => text.split("\n").map((l) => l.trim()).filter(Boolean);

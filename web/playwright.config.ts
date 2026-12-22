@@ -8,7 +8,7 @@ import { defineConfig, devices } from "@playwright/test";
 const venv = ["../server/.venv/Scripts/python.exe", "../server/.venv/bin/python"].find((p) => existsSync(p));
 const python = process.env.AIDE_PYTHON ?? (venv ? join("..", "server", venv.slice("../server/".length)) : "python");
 const data = process.env.AIDE_E2E_DATA ?? (process.env.AIDE_E2E_DATA = join(tmpdir(), `aide-e2e-${Date.now()}`));
-const port = 8123; // not 8000, so it never meets your real Aide
+const port = Number(process.env.AIDE_E2E_PORT ?? 8123); // not 8000, so it never meets your real Aide
 
 export default defineConfig({
   testDir: "e2e",
