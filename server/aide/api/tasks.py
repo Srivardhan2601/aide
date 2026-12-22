@@ -14,6 +14,7 @@ from ..core import food
 from ..db.store import iso, local_day, parse_iso, streak, utcnow
 from ..services import Services, clean_list, deadline_json, food_json, is_urgent, load_food_profile
 from .deps import Svc, not_found
+from .schemas import Brief, Deadline, Quiet, Stats
 
 router = APIRouter(prefix="/api")
 
@@ -58,12 +59,12 @@ def fmt_minutes(m: int) -> str:
 
 # ----- quiet mode -------------------------------------------------------------
 @router.get("/quiet")
-def get_quiet(s: Svc):
+def get_quiet(s: Svc) -> Quiet:
     return s.quiet_state()
 
 
 @router.put("/quiet")
-def put_quiet(body: QuietIn, s: Svc):
+def put_quiet(body: QuietIn, s: Svc) -> Quiet:
     """Turn quiet mode on (until a time) or off (until = null), and/or set who can still reach you."""
     q = s.db.get_setting("quiet", {}) or {}
     if "until" in body.model_fields_set:
@@ -84,19 +85,19 @@ def put_quiet(body: QuietIn, s: Svc):
 
 # ----- deadlines ----------------------------------------------------------------
 @router.get("/deadlines")
-def list_deadlines(s: Svc, include_done: bool = False):
+def list_deadlines(s: Svc, include_done: bool = False) -> list[Deadline]:
     return [deadline_json(r) for r in s.db.list_deadlines(include_done)]
 
 
 @router.post("/deadlines", status_code=201)
-def add_deadline(body: DeadlineIn, s: Svc):
+def add_deadline(body: DeadlineIn, s: Svc) -> Deadline:
     did = s.db.add_deadline(title=" ".join(body.title.split()), kind=body.kind, due_date=body.due_date.isoformat(),
                             due_time=body.due_time)
     return deadline_json(s.db.get_deadline(did))
 
 
 @router.patch("/deadlines/{deadline_id}")
-def edit_deadline(deadline_id: int, body: DeadlinePatch, s: Svc):
+def edit_deadline(deadline_id: int, body: DeadlinePatch, s: Svc) -> Deadline:
     if not s.db.get_deadline(deadline_id):
         raise not_found()
     fields = {}
@@ -188,12 +189,12 @@ def build_brief(s: Services) -> dict:
 
 
 @router.get("/brief")
-def brief(s: Svc):
+def brief(s: Svc) -> Brief:
     return build_brief(s)
 
 
 @router.get("/stats")
-def stats(s: Svc):
+def stats(s: Svc) -> Stats:
     handled = s.db.handled_by_day()
     today = datetime.now().date()
     week_days = [today - timedelta(days=i) for i in range(6, -1, -1)]  # oldest first, today last

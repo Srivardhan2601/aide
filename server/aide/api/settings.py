@@ -13,6 +13,7 @@ from ..db.store import iso, utcnow
 from .. import services
 from ..services import Services, clean_list, norm
 from .deps import LaptopOnly, Svc, not_found
+from .schemas import Activity, Health, Profile
 
 log = logging.getLogger("aide.settings")
 router = APIRouter(prefix="/api")
@@ -43,7 +44,7 @@ class AutoSendIn(BaseModel):
 
 
 @router.get("/health")
-def health(s: Svc):
+def health(s: Svc) -> Health:
     return {"ok": True, "drafter": s.drafter.kind, "model": s.settings.model if s.drafter.kind == "claude" else None,
             "gmail": s.gmail is not None, "undoSeconds": s.settings.undo_seconds}
 
@@ -54,7 +55,7 @@ def list_sent(s: Svc):
 
 
 @router.get("/activity")
-def activity(s: Svc, limit: int = Query(default=100, ge=1, le=500)):
+def activity(s: Svc, limit: int = Query(default=100, ge=1, le=500)) -> list[Activity]:
     """Replies that were sent or skipped, newest first."""
     return [{
         "id": r["id"], "channel": r["channel"], "from": r["sender"],
@@ -91,12 +92,12 @@ def profile_json(s: Services, p: dict) -> dict:
 
 
 @router.get("/profile")
-def get_profile(s: Svc):
+def get_profile(s: Svc) -> Profile:
     return profile_json(s, load_profile())
 
 
 @router.patch("/profile")
-def patch_profile(body: ProfileIn, s: Svc):
+def patch_profile(body: ProfileIn, s: Svc) -> Profile:
     p = load_profile()
     for key, value in (("form_of_address", body.form_of_address), ("availability", body.availability)):
         if value is not None:

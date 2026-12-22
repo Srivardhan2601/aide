@@ -1,5 +1,6 @@
 // A small inline icon set (24px grid, stroke icons). Decorative by default; pass `label` to announce it.
 const PATHS = {
+  home: "M4 11 12 4l8 7v9h-5v-6H9v6H4v-9Z",
   mic: "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Zm-7 9a7 7 0 0 0 14 0M12 19v3",
   check: "m5 12 5 5 9-10",
   undo: "M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3",

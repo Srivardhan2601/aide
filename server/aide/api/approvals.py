@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from ..config import CHANNELS
 from ..db.store import iso, parse_iso, utcnow
 from .deps import Svc, conflict, not_found
+from .schemas import Approval
 
 router = APIRouter(prefix="/api")
 
@@ -51,7 +52,7 @@ def _get(s, approval_id: int):
 
 
 @router.post("/messages", status_code=201)
-def post_message(body: MessageIn, s: Svc):
+def post_message(body: MessageIn, s: Svc) -> Approval:
     channel = body.channel.strip().lower()
     if channel not in CHANNELS:
         raise HTTPException(422, f"Unknown channel '{body.channel}'. Use one of: {', '.join(CHANNELS)}")
@@ -65,17 +66,17 @@ def list_approvals(s: Svc, status: Status | None = Query(default=None)):
 
 
 @router.get("/approvals/snoozed")  # before /approvals/{id}, so "snoozed" isn't read as an id
-def list_snoozed(s: Svc):
+def list_snoozed(s: Svc) -> list[Approval]:
     return [s.aj(r) for r in s.db.snoozed()]
 
 
 @router.get("/approvals/{approval_id}")
-def get_approval(approval_id: int, s: Svc):
+def get_approval(approval_id: int, s: Svc) -> Approval:
     return s.aj(_get(s, approval_id))
 
 
 @router.patch("/approvals/{approval_id}")
-def edit_approval(approval_id: int, body: EditIn, s: Svc):
+def edit_approval(approval_id: int, body: EditIn, s: Svc) -> Approval:
     r = _get(s, approval_id)
     if not s.db.update_approval(approval_id, where_status=("pending",), draft=body.draft):
         raise conflict(r, "edit")
@@ -83,7 +84,7 @@ def edit_approval(approval_id: int, body: EditIn, s: Svc):
 
 
 @router.post("/approvals/{approval_id}/reject")
-def reject(approval_id: int, s: Svc):
+def reject(approval_id: int, s: Svc) -> Approval:
     r = _get(s, approval_id)
     if not s.db.update_approval(approval_id, where_status=("pending",), status="rejected", send_at=None):
         raise conflict(r, "reject")
@@ -98,7 +99,7 @@ def _redraft(s, r, **kw):
 
 
 @router.post("/approvals/{approval_id}/regenerate")
-def regenerate(approval_id: int, body: RegenerateIn, s: Svc):
+def regenerate(approval_id: int, body: RegenerateIn, s: Svc) -> Approval:
     r = _get(s, approval_id)
     if r["status"] != "pending":
         raise conflict(r, "regenerate")
@@ -110,7 +111,7 @@ def regenerate(approval_id: int, body: RegenerateIn, s: Svc):
 
 
 @router.post("/approvals/{approval_id}/revise")
-def revise(approval_id: int, body: ReviseIn, s: Svc):
+def revise(approval_id: int, body: ReviseIn, s: Svc) -> Approval:
     """Change the draft the way you asked, typed or spoken: "make it shorter", "say I'll send it tonight".
     The same safety checks apply as for any draft."""
     r = _get(s, approval_id)
@@ -124,7 +125,7 @@ def revise(approval_id: int, body: ReviseIn, s: Svc):
 
 
 @router.post("/approvals/{approval_id}/approve")
-def approve(approval_id: int, s: Svc, body: ApproveIn | None = None):
+def approve(approval_id: int, s: Svc, body: ApproveIn | None = None) -> Approval:
     r = _get(s, approval_id)
     fields = {"status": "sending", "send_at": iso(utcnow() + timedelta(seconds=s.settings.undo_seconds))}
     if body and body.draft:
@@ -135,7 +136,7 @@ def approve(approval_id: int, s: Svc, body: ApproveIn | None = None):
 
 
 @router.post("/approvals/{approval_id}/undo")
-def undo(approval_id: int, s: Svc):
+def undo(approval_id: int, s: Svc) -> Approval:
     r = _get(s, approval_id)
     if r["status"] != "sending" or not r["send_at"] or parse_iso(r["send_at"]) <= utcnow():
         raise HTTPException(409, "The undo window has closed" if r["status"] in ("sending", "sent")
@@ -154,7 +155,7 @@ def undo(approval_id: int, s: Svc):
 
 
 @router.post("/approvals/{approval_id}/snooze")
-def snooze(approval_id: int, body: SnoozeIn, s: Svc):
+def snooze(approval_id: int, body: SnoozeIn, s: Svc) -> Approval:
     r = _get(s, approval_id)
     until = body.until if body.until.tzinfo else body.until.astimezone()
     if until <= utcnow():
@@ -165,7 +166,7 @@ def snooze(approval_id: int, body: SnoozeIn, s: Svc):
 
 
 @router.post("/approvals/{approval_id}/unsnooze")
-def unsnooze(approval_id: int, s: Svc):
+def unsnooze(approval_id: int, s: Svc) -> Approval:
     r = _get(s, approval_id)
     if not s.db.update_approval(approval_id, where_status=("pending",), snooze_until=None):
         raise conflict(r, "bring back")

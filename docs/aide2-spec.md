@@ -131,8 +131,8 @@ replace it.
 | Phase | Delivers |
 |---|---|
 | 0. Foundation ✔ | New folders, server modules, trust core + its tests ported, database migrations, one check command |
-| 1. Design system (cricket theme, awaiting approval) | Tokens, components, design page (Sri approves the look) |
-| 2. Core app (server ✔, data import ✔, screens next) | Home, Approvals, Tasks, Settings, Setup screen on the new stack, Gmail working, **your Aide 1 data imported**, `install.cmd`. **Aide 2 replaces Aide 1 here** |
+| 1. Design system (cricket theme, approved) ✔ | Tokens, components, design page (Sri approves the look) |
+| 2. Core app (server ✔, data import ✔, Home ✔, Approvals ✔; Tasks, Settings, Setup next) | Home, Approvals, Tasks, Settings, Setup screen on the new stack, Gmail working, **your Aide 1 data imported**, `install.cmd`. **Aide 2 replaces Aide 1 here** |
 | 3. Phone anywhere | Tailscale setup, device passes for every device, PWA |
 | 4. Google Calendar | Read schedule, real availability, approved calendar adds |
 | 5. Telegram | Real chats through the shared channel interface |
