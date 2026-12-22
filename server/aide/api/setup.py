@@ -64,8 +64,8 @@ def setup(s: Svc):
         claude_check(s),
         gmail_check(s),
         data_check(s),
-        _check("calendar", "Google Calendar", "later", "Comes in phase 3: exams and classes on Home."),
-        _check("telegram", "Telegram", "later", "Comes in phase 3: your chats in the same approval queue."),
+        _check("calendar", "Google Calendar", "later", "Comes in phase 4: exams and classes on Home."),
+        _check("telegram", "Telegram", "later", "Comes in phase 5: your chats in the same approval queue."),
         _check("phone", "Phone, anywhere", "later",
                "Comes in phase 3 with Tailscale: no certificate, no firewall or McAfee changes."),
     ]
