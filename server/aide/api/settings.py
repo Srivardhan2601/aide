@@ -44,7 +44,7 @@ class AutoSendIn(BaseModel):
 
 @router.get("/health")
 def health(s: Svc):
-    return {"ok": True, "drafter": s.drafter.kind, "model": s.settings.model if s.drafter.kind == "claude" else None,
+    return {"ok": True, "app": "aide2", "drafter": s.drafter.kind, "model": s.settings.model if s.drafter.kind == "claude" else None,
             "gmail": s.gmail is not None, "undoSeconds": s.settings.undo_seconds}
 
 

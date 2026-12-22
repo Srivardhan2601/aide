@@ -17,7 +17,13 @@ data/              YOUR data: database, settings, backups, sign-ins (git-ignored
 tests/
 ```
 
-Set up once (from this folder):
+Install or update (Windows): double-click **`install.cmd`** in the main folder. It checks Python and
+Node, sets everything up, builds the app, brings your Aide 1 data over the first time, adds **Aide** and
+**Stop Aide** to the Start menu, and starts Aide in the background. Safe to run again after an update.
+
+Aide then runs with no window. Its log is `data/logs/aide.log`.
+
+By hand (development), from this folder:
 
 ```bash
 python -m venv .venv
@@ -25,20 +31,12 @@ python -m venv .venv
 ```bash
 .venv\Scripts\python -m pip install -e ".[dev]"
 ```
-
-Bring your Aide 1 data over (reads Aide 1 only, never changes it):
-
 ```bash
 .venv\Scripts\python -m aide.import_aide1
 ```
-
-Start the server (this computer only, http://127.0.0.1:8000):
-
 ```bash
 .venv\Scripts\python -m aide
 ```
 
-Run every check from the repo root: `.\check.ps1`.
-
-Migrations: add `aide/db/migrations/000N_what_it_does.sql`. It runs once, in order, all-or-nothing;
-never edit one that has shipped.
+`python -m aide.launch` does what the Start-menu shortcut does (start in the background, open the app);
+`--stop` stops it.
