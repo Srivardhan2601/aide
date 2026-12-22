@@ -2,8 +2,7 @@
   "name": "Sri Vardhan",
   "form_of_address": {
     "value": "Sri Vardhan",
-    "confirm": true,
-    "note": "PLACEHOLDER - confirm how Aide should address you (e.g. 'Sri', 'Vardhan', 'Sri Vardhan')."
+    "confirm": false
   },
   "writing_style": {
     "length": "short",
@@ -37,8 +36,7 @@
   },
   "availability": {
     "value": "evenings",
-    "confirm": true,
-    "note": "PLACEHOLDER - confirm your usual availability. Drafts never commit to a time on your behalf either way."
+    "confirm": false
   },
   "example_replies": [],
   "example_replies_note": "Add 5-10 real replies you've sent. These matter most. Format: {\"to\": \"friend | professor | teammate | team_lead | recruiter\", \"message\": \"what they wrote\", \"reply\": \"what you actually sent\"}"
