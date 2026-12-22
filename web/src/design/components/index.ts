@@ -4,4 +4,4 @@ export { TextField, TextArea, Select } from "./fields";
 export { Card, Badge, Avatar, ListRow, EmptyState } from "./display";
 export { Toast, Sheet } from "./feedback";
 export { Scoreboard, Overs, type Score } from "./cricket";
-export { CricketBall, BallSpinner, SixHit, UndoDelivery, Stumps, ScoreFlip } from "./motion";
+export { CricketBall, BallSpinner, SixHit, UndoDelivery, Stumps, ScoreFlip, ThirdUmpire } from "./motion";

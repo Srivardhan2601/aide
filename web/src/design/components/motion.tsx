@@ -4,6 +4,8 @@
 //   UndoDelivery - the undo window, as a ball rolling down the pitch to the stumps
 //   Stumps       - the queue is clear: the bails fly off
 //   ScoreFlip    - a number changed: it flips like an old ground scoreboard
+//   ThirdUmpire  - a draft is being redone: the TV umpire's replay lines scan over it
+//   .card-left-alone (CSS) - a reply was skipped: the card is left alone, ducking away under the ball
 // All of it is switched off by prefers-reduced-motion (see motion.css).
 import { useEffect, useRef, type ReactNode } from "react";
 
@@ -79,5 +81,22 @@ export function ScoreFlip({ value }: { value: string }) {
     <span className="score-flip" key={value}>
       {value}
     </span>
+  );
+}
+
+/** While `reviewing`, the draft underneath is covered by the TV umpire's replay: scan lines and a
+    "Third umpire" label. The text stays readable to screen readers; the status line says what's happening. */
+export function ThirdUmpire({ reviewing, label = "Third umpire reviewing…", children }: {
+  reviewing: boolean; label?: string; children: ReactNode;
+}) {
+  return (
+    <div className={reviewing ? "third-umpire reviewing" : "third-umpire"} aria-busy={reviewing}>
+      {children}
+      {reviewing && (
+        <div className="tu-overlay">
+          <span className="tu-label" role="status"><CricketBall size={12} />{label}</span>
+        </div>
+      )}
+    </div>
   );
 }

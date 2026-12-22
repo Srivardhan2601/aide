@@ -155,9 +155,9 @@
   color: var(--board-lit); margin-bottom: var(--space-3);
 }
 .scoreboard-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: var(--space-3); margin: 0; }
-.score { display: grid; gap: 2px; }
+.score { display: grid; gap: 2px; min-width: 0; }
 .score dt { font-size: var(--text-xs); opacity: 0.75; }
-.score dd { margin: 0; display: flex; align-items: baseline; gap: 4px; }
+.score dd { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 4px; }
 .score-value { font: 700 var(--text-3xl) / 1 var(--font-score); font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
 .score-sub { font: 600 var(--text-sm) / 1 var(--font-score); opacity: 0.75; }
 

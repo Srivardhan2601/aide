@@ -1,0 +1,150 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Approval } from "../app/api";
+import { dueLabel } from "../app/format";
+import { Approvals } from "../features/approvals/Approvals";
+import { Setup } from "../features/setup/Setup";
+import { Tasks } from "../features/tasks/Tasks";
+
+const approval = (id: number, over: Partial<Approval> = {}): Approval => ({
+  id, channel: "whatsapp", from: `Friend ${id}`, original: "Are you coming tomorrow?", draft: "Yes, see you there!",
+  tone: "default", bucket: "ask", bucketLabel: "Ask first", reason: "", confidence: "high", urgent: false,
+  status: "pending", sendAt: null, createdAt: "2026-12-22T10:00:00Z", snoozeUntil: null, autoSent: false, ...over,
+});
+
+type Call = { method: string; path: string; body: unknown };
+let calls: Call[];
+let routes: Record<string, (body: unknown) => unknown>;
+
+beforeEach(() => {
+  calls = [];
+  vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("reduce"), addEventListener() {}, removeEventListener() {} }));
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    const method = init?.method ?? "GET";
+    const path = url.replace(/^\/api/, "");
+    const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+    calls.push({ method, path, body });
+    const handler = routes[`${method} ${path}`];
+    if (!handler) return new Response(JSON.stringify({ detail: "Not found" }), { status: 404 });
+    const out = handler(body);
+    return out === undefined ? new Response(null, { status: 204 }) : new Response(JSON.stringify(out), { status: 200 });
+  }));
+});
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); });
+
+describe("Approvals", () => {
+  it("Approve sends only after the click, then offers Undo", async () => {
+    routes = {
+      "GET /approvals?status=pending": () => [approval(1)],
+      "POST /approvals/1/approve": () => approval(1, { status: "sending" }),
+    };
+    render(<Approvals undoSeconds={5} />);
+    await screen.findByText("Friend 1");
+    expect(calls.some((c) => c.path.includes("approve"))).toBe(false); // nothing goes on its own
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    await screen.findByText("Sending to Friend 1…");
+    expect(screen.getByRole("button", { name: "Undo" })).toBeTruthy();
+    expect(calls.find((c) => c.path === "/approvals/1/approve")?.body).toEqual({}); // unedited: server's draft
+  });
+
+  it("sends your edited text with the approval", async () => {
+    routes = {
+      "GET /approvals?status=pending": () => [approval(1)],
+      "POST /approvals/1/approve": () => approval(1, { status: "sending" }),
+    };
+    render(<Approvals undoSeconds={5} />);
+    fireEvent.change(await screen.findByLabelText("Your reply"), { target: { value: "Can't make it, sorry!" } });
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    await screen.findByText("Sending to Friend 1…");
+    expect(calls.find((c) => c.path === "/approvals/1/approve")?.body).toEqual({ draft: "Can't make it, sorry!" });
+  });
+
+  it("Undo brings the reply back and nothing is sent", async () => {
+    routes = {
+      "GET /approvals?status=pending": () => [approval(1)],
+      "POST /approvals/1/approve": () => approval(1, { status: "sending" }),
+      "POST /approvals/1/undo": () => approval(1),
+    };
+    render(<Approvals undoSeconds={5} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    await screen.findByText("Undone. Nothing was sent.");
+    expect(screen.getByText("Friend 1")).toBeTruthy();
+  });
+
+  it("clearing the last reply knocks the bails off", async () => {
+    routes = {
+      "GET /approvals?status=pending": () => [approval(1)],
+      "POST /approvals/1/reject": () => approval(1, { status: "rejected" }),
+    };
+    const { container } = render(<Approvals undoSeconds={5} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Skip" }));
+    await screen.findByText("Bowled! Queue cleared.");
+    expect(container.querySelector(".stumps-fly")).not.toBeNull();
+  });
+
+  it("a redraft goes to the third umpire, then shows the new draft", async () => {
+    let release!: () => void;
+    routes = {
+      "GET /approvals?status=pending": () => [approval(1)],
+      "POST /approvals/1/regenerate": () => approval(1, { draft: "Yes!" }),
+    };
+    const slow = new Promise<void>((r) => { release = r; });
+    const real = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (String(url).includes("regenerate")) await slow;
+      return (real as typeof fetch)(url, init);
+    }));
+    render(<Approvals undoSeconds={5} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Shorter" }));
+    await screen.findByText("Third umpire reviewing…");
+    expect((screen.getByRole("button", { name: "Approve" }) as HTMLButtonElement).disabled).toBe(true);
+    await act(async () => release());
+    await waitFor(() => expect((screen.getByLabelText("Your reply") as HTMLTextAreaElement).value).toBe("Yes!"));
+    expect(screen.queryByText("Third umpire reviewing…")).toBeNull();
+  });
+
+  it("shows the server's reason when an action fails", async () => {
+    routes = { "GET /approvals?status=pending": () => [approval(1)] };
+    render(<Approvals undoSeconds={5} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    await screen.findByText("Not found");
+  });
+});
+
+describe("Tasks", () => {
+  it("quick add puts a dated task in the list", async () => {
+    routes = {
+      "GET /deadlines": () => [],
+      "POST /capture": () => ({ kind: "deadline", deadline: { id: 3, title: "DBMS exam", kind: "exam", kindLabel: "Exam",
+        dueDate: "2026-12-25", dueTime: null, source: "manual", sender: null, channel: null, done: false } }),
+    };
+    render(<Tasks />);
+    fireEvent.change(await screen.findByLabelText("Quick add"), { target: { value: "DBMS exam on friday" } });
+    fireEvent.click(screen.getAllByRole("button", { name: "Add" })[0]!);
+    await screen.findByText("DBMS exam");
+  });
+});
+
+describe("Setup", () => {
+  it("lists each check with its next steps", async () => {
+    routes = { "GET /setup": () => ({ ready: 1, needed: 2, checks: [
+      { id: "claude", title: "Claude key", status: "ok", detail: "Drafting with Claude.", steps: [] },
+      { id: "gmail", title: "Gmail", status: "todo", detail: "Off.", steps: ["Start with start-with-gmail.cmd."] },
+      { id: "phone", title: "Phone, anywhere", status: "later", detail: "Phase 3.", steps: [] },
+    ] }) };
+    render(<Setup back={() => {}} />);
+    await screen.findByText("1 of 2 ready");
+    expect(screen.getByText("Start with start-with-gmail.cmd.")).toBeTruthy();
+    expect(screen.getByText("Coming")).toBeTruthy();
+  });
+});
+
+describe("dueLabel", () => {
+  const now = new Date(2026, 11, 22, 9);
+  it("names today, tomorrow and overdue", () => {
+    expect(dueLabel({ dueDate: "2026-12-22", dueTime: "17:00" }, now)).toBe("Today 17:00");
+    expect(dueLabel({ dueDate: "2026-12-23", dueTime: null }, now)).toBe("Tomorrow");
+    expect(dueLabel({ dueDate: "2026-12-20", dueTime: null }, now)).toMatch(/^Overdue/);
+  });
+});
