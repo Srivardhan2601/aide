@@ -307,7 +307,7 @@ class MockDrafter:
 # ===== Claude drafter ========================================================
 
 # Server-side refusal fallbacks (`fallbacks: "default"`) are accepted on these models.
-FALLBACK_MODELS = {"claude-sonnet-5-5", "claude-opus-5-5", "claude-opus-5", "claude-fable-5-1"}
+FALLBACK_MODELS = {"claude-opus-5-6", "claude-sonnet-5-5", "claude-opus-5-5", "claude-opus-5", "claude-fable-5-1"}
 
 
 class ClaudeDrafter:
@@ -330,7 +330,7 @@ class ClaudeDrafter:
         group = guess_group(sender)
         kwargs = dict(
             model=self.model,
-            max_tokens=2048,
+            max_tokens=4096,  # room for thinking plus the JSON draft
             system=build_system_prompt(profile, rules, learned),
             messages=[{"role": "user", "content": build_user_prompt(channel, sender, text, group, tone, previous_draft, history, about, instruction)}],
             # Short replies: low effort keeps it quick and cheap.
@@ -349,9 +349,12 @@ class ClaudeDrafter:
         if resp.stop_reason == "refusal":
             log.warning("Claude declined to draft (stop_details=%s). Using a template draft.", resp.stop_details)
             return self._fallback(channel, sender, text, tone, previous_draft, "Couldn't draft this one automatically.", instruction)
+        if resp.stop_reason != "end_turn":  # e.g. schema_enforcement_failed or max_tokens: the JSON can't be trusted
+            log.error("Claude stopped early (stop_reason=%s). Using a template draft.", resp.stop_reason)
+            return self._fallback(channel, sender, text, tone, previous_draft, "Couldn't parse the AI draft.", instruction)
 
         try:
-            raw = next(b.text for b in resp.content if b.type == "text")
+            raw = [b.text for b in resp.content if b.type == "text"][-1]  # the JSON is the last text block
             data = json.loads(raw)
             out = Draft(
                 draft=data["draft"].strip(),
@@ -359,7 +362,7 @@ class ClaudeDrafter:
                 bucket=data["bucket"] if data["bucket"] in BUCKET_LABELS else "ask",
                 reason=data["reason"].strip(),
             )
-        except (StopIteration, KeyError, ValueError, AttributeError) as e:
+        except (IndexError, KeyError, ValueError, AttributeError) as e:
             log.error("Couldn't parse Claude's output (%s, stop_reason=%s). Using a template draft.", e, resp.stop_reason)
             return self._fallback(channel, sender, text, tone, previous_draft, "Couldn't parse the AI draft.", instruction)
         return enforce_floor(out, text, sender, channel=channel, tone=tone, previous_draft=previous_draft)
