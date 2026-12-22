@@ -1,95 +1,109 @@
 /* Aide design tokens: the only place colours, type, spacing, radius and motion are defined.
    Components use these variables and never raw values.
-   Light = "Test match day" (whites, pitch green, red ball).
-   Dark  = "Day-night under floodlights" (night outfield, pink ball). */
+   Light = "Test match day" (cream whites, sunlit grass, red ball).
+   Dark  = "Day-night under floodlights" (black sky, floodlit grass, pink ball). */
 
 :root,
 [data-theme="light"] {
   color-scheme: light;
 
   /* Surfaces */
-  --bg: #f6f1e4;            /* ivory: cricket whites, old scorecard paper */
-  --surface: #fffdf7;
-  --surface-2: #efe8d6;
-  --border: #dcd2ba;
-  --border-strong: #b9ad8f;
+  --bg: #f7f3e6;            /* cream cricket whites */
+  --surface: #fffefa;
+  --surface-2: #efe7d3;
+  --border: #ddd1b5;
+  --border-strong: #b8a57c;
 
   /* Text */
-  --text: #17261b;
-  --text-2: #415244;
-  --muted: #5d6b5f;
+  --text: #1e211c;
+  --text-2: #474b42;
+  --muted: #5f6358;
 
   /* Brand */
-  --pitch: #1f5a3a;         /* primary: deep outfield green */
-  --on-pitch: #ffffff;
-  --pitch-soft: #dde9dc;
-  --ball: #a8232b;          /* accent: cherry-red ball */
+  --outfield: #3f6f28;      /* primary: mown outfield in daylight */
+  --on-outfield: #ffffff;
+  --outfield-soft: #e0ebd3;
+  --ball: #9b1b1e;          /* red leather ball */
   --on-ball: #ffffff;
-  --ball-soft: #f6dcdc;
-  --willow: #6e5320;        /* warm accent text: bat willow */
-  --willow-soft: #f1e6cc;
+  --ball-soft: #f4dbd8;
+  --willow: #76531c;        /* bat willow, darkened for text */
+  --willow-soft: #f3e4c6;
+
+  /* Materials: the real things, for drawings only (never behind text) */
+  --pitch: #c8ad7c;         /* rolled clay strip */
+  --crease: #ffffff;
+  --bat: #dfbd86;           /* willow and stump wood */
+  --stump: #5e3f12;         /* stumps in shadow, seen against the clay */
+  --seam: #f4ecd8;          /* stitching: cream on the red ball */
 
   /* Status */
-  --success: #23683f;
-  --success-soft: #dcecdf;
+  --success: #3a6825;
+  --success-soft: #e0ebd3;
   --warn: #855b00;
   --warn-soft: #f7e7c2;
   --danger: var(--ball);
   --danger-soft: var(--ball-soft);
 
   /* Scoreboard */
-  --board: #123d2b;
-  --board-text: #f3efe2;
-  --board-lit: #f2c94c;     /* yellow bulbs */
+  --board: #1b1e1c;         /* painted black scoreboard */
+  --board-text: #f7f5ee;
+  --board-lit: #ffd23f;     /* yellow numerals */
 
   /* Outfield stripes (mown grass) */
-  --stripe-a: #22603e;
-  --stripe-b: #1d5636;
+  --stripe-a: #557f32;
+  --stripe-b: #47732b;
   --on-stripe: #ffffff;
 
-  --shadow: 0 1px 2px rgb(23 38 27 / 0.06), 0 6px 18px rgb(23 38 27 / 0.08);
-  --focus: 0 0 0 3px rgb(31 90 58 / 0.35);
+  --shadow: 0 1px 2px rgb(30 33 28 / 0.06), 0 6px 18px rgb(30 33 28 / 0.08);
+  --focus: 0 0 0 3px rgb(63 111 40 / 0.4);
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
 
-  --bg: #0b1511;            /* night outfield */
-  --surface: #12211a;
-  --surface-2: #192d23;
-  --border: #284034;
-  --border-strong: #3b5a4a;
+  --bg: #0d100f;            /* night sky behind the lights */
+  --surface: #171b18;
+  --surface-2: #212722;
+  --border: #323a33;
+  --border-strong: #56604f;
 
-  --text: #edf3ec;
-  --text-2: #bccabf;
-  --muted: #93a698;
+  --text: #f2f1ea;
+  --text-2: #c6c9bf;
+  --muted: #9ba095;
 
-  --pitch: #63c389;         /* floodlit green */
-  --on-pitch: #08120d;
-  --pitch-soft: #173a28;
-  --ball: #ff6f9c;          /* pink ball: day-night Tests */
-  --on-ball: #1a0710;
-  --ball-soft: #3a1825;
-  --willow: #e0be7c;
-  --willow-soft: #2e2615;
+  --outfield: #86bd55;      /* outfield under floodlights */
+  --on-outfield: #0d1408;
+  --outfield-soft: #24371a;
+  --ball: #ff5c86;          /* pink day-night ball */
+  --on-ball: #1d060d;
+  --ball-soft: #3d1522;
+  --willow: #e3c28d;
+  --willow-soft: #33291a;
 
-  --success: #6fd197;
-  --success-soft: #163a26;
+  /* Materials: the real things, for drawings only (never behind text) */
+  --pitch: #b89c6c;         /* rolled clay strip */
+  --crease: #ffffff;
+  --bat: #dfbd86;           /* willow and stump wood */
+  --stump: #5e3f12;         /* stumps in shadow, seen against the clay */
+  --seam: #16181a;          /* stitching: black on the pink ball */
+
+  --success: #8fc75d;
+  --success-soft: #24371a;
   --warn: #f0c260;
   --warn-soft: #352a10;
   --danger: var(--ball);
   --danger-soft: var(--ball-soft);
 
-  --board: #06100b;
-  --board-text: #eef3ea;
-  --board-lit: #f2c94c;
+  --board: #050605;
+  --board-text: #f7f5ee;
+  --board-lit: #ffd23f;
 
-  --stripe-a: #10251b;
-  --stripe-b: #0d2017;
-  --on-stripe: #edf3ec;
+  --stripe-a: #345d23;
+  --stripe-b: #2b501d;
+  --on-stripe: #ffffff;
 
   --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.35);
-  --focus: 0 0 0 3px rgb(99 195 137 / 0.45);
+  --focus: 0 0 0 3px rgb(134 189 85 / 0.5);
 }
 
 :root {

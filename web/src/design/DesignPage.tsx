@@ -6,14 +6,14 @@ import {
 import { useTheme, type ThemeChoice } from "./theme";
 
 const SWATCHES = [
-  ["--pitch", "Pitch green", "Primary actions"],
+  ["--outfield", "Outfield grass", "Main buttons"],
   ["--ball", "Ball", "Accent, urgent, delete"],
-  ["--willow", "Willow", "Warm highlights"],
-  ["--board", "Scoreboard", "Stats, toasts"],
+  ["--seam", "Seam", "Stitching on the ball"],
+  ["--pitch", "Pitch", "The clay strip in Undo"],
+  ["--bat", "Willow", "Bat and stump wood"],
   ["--bg", "Whites", "Page background"],
-  ["--surface", "Surface", "Cards"],
-  ["--text", "Text", "Body text"],
-  ["--muted", "Muted", "Hints, times"],
+  ["--board", "Scoreboard", "Stats, toasts"],
+  ["--board-lit", "Numerals", "Scoreboard highlights"],
 ] as const;
 
 export function DesignPage() {
