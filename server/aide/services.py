@@ -18,6 +18,8 @@ from .core import food, planner
 from .core.classifier import guess_group
 from .core.drafter import get_drafter
 from .db.store import DB, iso, parse_iso, utcnow
+from .devices import Devices
+from .push import Push
 
 log = logging.getLogger("aide")
 
@@ -91,6 +93,8 @@ class Services:
     def __init__(self, settings: Settings, drafter=None, gmail=None):
         self.settings = settings
         self.db = DB(settings.db_path)
+        self.devices = Devices(self.db)
+        self.push = Push(self.db)
         self.drafter = drafter or get_drafter(settings.model, settings.fallbacks)
         self.gmail = gmail
         # Recent replies you edited become examples of your voice for future drafts.
@@ -172,7 +176,7 @@ class Services:
         """Queue new unread inbox mail. Returns how many emails were queued."""
         if self.gmail is None:
             return 0
-        n = 0
+        new = []
         with self.poll_lock:
             for e in self.gmail.fetch_new(self.db.gmail_seen):
                 if self.db.gmail_seen(e.gmail_id):
@@ -181,8 +185,23 @@ class Services:
                 self.db.add_gmail_link(self.db.get_approval(aid)["message_id"], gmail_id=e.gmail_id, thread_id=e.thread_id,
                                        reply_to=e.reply_to, subject=e.subject, rfc_message_id=e.rfc_message_id,
                                        references_hdr=e.references)
-                n += 1
-        return n
+                new.append(aid)
+        self.notify_new(new)
+        return len(new)
+
+    def notify_new(self, approval_ids: list[int]) -> int:
+        """Tell your devices about replies that need you. Quiet mode lets only urgent ones through."""
+        quiet = self.quiet_state()
+        rows = [r for r in map(self.db.get_approval, approval_ids)
+                if r and r["status"] == "pending" and r["bucket"] != "never"]
+        urgent = [r for r in rows if is_urgent(r["sender"], r["original"], quiet["allow"])]
+        show = urgent if quiet["active"] else rows
+        if not show:
+            return 0
+        if len(show) > 1:
+            return self.push.send(f"{len(show)} replies to review", ", ".join(dict.fromkeys(r["sender"] for r in show))[:120])
+        r = show[0]
+        return self.push.send(r["sender"], "Urgent: a reply is ready to review." if urgent else "A reply is ready to review.")
 
     # ----- quiet mode --------------------------------------------------------
     def quiet_state(self) -> dict:

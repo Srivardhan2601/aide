@@ -17,7 +17,7 @@ const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").match
 /** The approval queue. Approve hits a six and starts the undo delivery; Skip leaves the ball alone;
     redrafts go to the third umpire; clearing the queue knocks the bails off. Nothing sends without Approve. */
 export function Approvals({ undoSeconds }: { undoSeconds: number }) {
-  const q = useLoad(api.pending);
+  const q = useLoad(api.pending, true);
   const [leaving, setLeaving] = useState<Leaving | null>(null);
   const [sending, setSending] = useState<Sending | null>(null);
   const [reviewing, setReviewing] = useState<number | null>(null);

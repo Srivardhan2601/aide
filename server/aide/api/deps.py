@@ -16,10 +16,9 @@ Svc = Annotated[Services, Depends(get_services)]
 
 
 def laptop_only(request: Request) -> None:
-    """Things like backups and auto-send are only for the computer running Aide, never a phone.
-    shortcut: Aide 2 listens only on 127.0.0.1 until phase 3, so every caller is this computer;
-    phase 3 (Tailscale) replaces this with a real device check before phones can connect."""
-    del request
+    """Backups, auto-send and pairing are only for the laptop running Aide, never a phone (see security.py)."""
+    if getattr(request.state, "remote", True):
+        raise HTTPException(403, "Only available on the laptop running Aide")
 
 
 LaptopOnly = Depends(laptop_only)

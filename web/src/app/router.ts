@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 
 export const TABS = ["home", "approvals", "tasks", "settings"] as const;
-export type Route = (typeof TABS)[number] | "setup" | "design";
-const ROUTES: readonly string[] = [...TABS, "setup", "design"];
+export type Route = (typeof TABS)[number] | "setup" | "phone" | "design";
+const ROUTES: readonly string[] = [...TABS, "setup", "phone", "design"];
 
 function read(): Route {
   const r = location.hash.replace(/^#\/?/, "");

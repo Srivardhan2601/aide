@@ -9,10 +9,11 @@ from __future__ import annotations
 
 import os
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 
 from ..channels import gmail as gmail_mod
 from .deps import Svc
+from .phone import phone_json
 
 router = APIRouter(prefix="/api")
 RESTART = 'Restart Aide: "Stop Aide", then "Aide", in the Start menu.'
@@ -58,16 +59,29 @@ def data_check(s) -> dict:
                   ["Open a terminal in the server folder and run: .venv\\Scripts\\python -m aide.import_aide1"])
 
 
+def phone_check(s, request: Request) -> dict:
+    if request.state.remote:
+        return _check("phone", "Phone, anywhere", "ok", "You're using it now.")
+    p = phone_json(s)
+    if p["state"] == "on" and p["devices"]:
+        n = len(p["devices"])
+        return _check("phone", "Phone, anywhere", "ok", f"On, with {n} paired {'phone' if n == 1 else 'phones'}.")
+    steps = {"missing": ["Install Tailscale on this laptop (tailscale.com/download) and sign in."],
+             "signed_out": ["Open Tailscale on this laptop and sign in."]}.get(p["state"], [])
+    return _check("phone", "Phone, anywhere", "todo",
+                  "On, but no phone is paired yet." if p["state"] == "on" else p["detail"],
+                  [*steps, "Then open Settings, Phone here: it walks you through the rest."])
+
+
 @router.get("/setup")
-def setup(s: Svc):
+def setup(s: Svc, request: Request):
     checks = [
         claude_check(s),
         gmail_check(s),
         data_check(s),
         _check("calendar", "Google Calendar", "later", "Comes in phase 4: exams and classes on Home."),
         _check("telegram", "Telegram", "later", "Comes in phase 5: your chats in the same approval queue."),
-        _check("phone", "Phone, anywhere", "later",
-               "Comes in phase 3 with Tailscale: no certificate, no firewall or McAfee changes."),
+        phone_check(s, request),
     ]
     ready = sum(c["status"] == "ok" for c in checks)
     needed = sum(c["status"] != "later" for c in checks)

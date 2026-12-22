@@ -5,8 +5,8 @@ import { dueLabel, fmtMinutes } from "../../app/format";
 
 /** Home: the day's scoreboard, what needs you, and what's due. */
 export function Home({ go }: { go: (r: "approvals" | "tasks" | "setup") => void }) {
-  const brief = useLoad(api.brief);
-  const stats = useLoad(api.stats);
+  const brief = useLoad(api.brief, true);
+  const stats = useLoad(api.stats, true);
   if (brief.error) return <LoadError message={brief.error} onRetry={() => { brief.reload(); stats.reload(); }} />;
   if (!brief.data) return <div className="screen-loading"><BallSpinner label="Walking out to bat…" /></div>;
   const b = brief.data;

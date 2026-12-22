@@ -4,10 +4,12 @@ import { Icon, type IconName } from "../design/components";
 import { useTheme } from "../design/theme";
 import { Approvals } from "../features/approvals/Approvals";
 import { Home } from "../features/home/Home";
+import { Pair } from "../features/phone/Pair";
+import { Phone } from "../features/phone/Phone";
 import { Settings } from "../features/settings/Settings";
 import { Setup } from "../features/setup/Setup";
 import { Tasks } from "../features/tasks/Tasks";
-import { api } from "./api";
+import { api, NEEDS_PAIRING } from "./api";
 import { TABS, useRoute, type Route } from "./router";
 
 const TAB_INFO: Record<(typeof TABS)[number], { label: string; icon: IconName }> = {
@@ -35,7 +37,13 @@ function Shell({ route, go }: { route: Exclude<Route, "design">; go: (r: Route) 
   const [theme, setTheme] = useTheme();
   const [undoSeconds, setUndoSeconds] = useState(5);
   const [pending, setPending] = useState(0);
-  useEffect(() => { api.health().then((h) => setUndoSeconds(h.undoSeconds)).catch(() => {}); }, []);
+  const [needsPairing, setNeedsPairing] = useState(false);
+  useEffect(() => {
+    const on = () => setNeedsPairing(true);
+    addEventListener(NEEDS_PAIRING, on);
+    return () => removeEventListener(NEEDS_PAIRING, on);
+  }, []);
+  useEffect(() => { api.health().then((h) => setUndoSeconds(h.undoSeconds)).catch(() => {}); }, [needsPairing]);
   useEffect(() => {
     // The badge on Approvals: refreshed on every screen change and every 30 seconds.
     let alive = true;
@@ -46,7 +54,8 @@ function Shell({ route, go }: { route: Exclude<Route, "design">; go: (r: Route) 
   }, [route]);
   useEffect(() => { window.scrollTo(0, 0); }, [route]);
 
-  const tab = route === "setup" ? "settings" : route;
+  if (needsPairing) return <Pair onPaired={() => setNeedsPairing(false)} />;
+  const tab = route === "setup" || route === "phone" ? "settings" : route;
   return (
     <div className="app">
       <div className="outfield-band" aria-hidden="true" />
@@ -55,6 +64,7 @@ function Shell({ route, go }: { route: Exclude<Route, "design">; go: (r: Route) 
         {route === "approvals" && <Approvals undoSeconds={undoSeconds} />}
         {route === "tasks" && <Tasks />}
         {route === "settings" && <Settings theme={theme} setTheme={setTheme} go={go} />}
+        {route === "phone" && <Phone back={() => go("settings")} />}
         {route === "setup" && <Setup back={() => go("settings")} />}
       </main>
       <nav className="tabbar" aria-label="Main">

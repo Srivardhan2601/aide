@@ -24,7 +24,7 @@ def main(argv: list[str] | None = None) -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s",
                         stream=sys.stderr, force=True)
     settings = Settings.from_env()
-    # 127.0.0.1 only: nothing else on the network can reach Aide (phones come in phase 3, through Tailscale).
+    # 127.0.0.1 only: nothing else on the network can reach Aide (phones come in through Tailscale on this laptop).
     uvicorn.run(create_app(settings), host="127.0.0.1", port=settings.port)
 
 

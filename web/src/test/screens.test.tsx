@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Approval } from "../app/api";
 import { dueLabel } from "../app/format";
 import { Approvals } from "../features/approvals/Approvals";
+import { Pair } from "../features/phone/Pair";
+import { Phone } from "../features/phone/Phone";
 import { Setup } from "../features/setup/Setup";
 import { Tasks } from "../features/tasks/Tasks";
 
@@ -137,6 +139,55 @@ describe("Setup", () => {
     await screen.findByText("1 of 2 ready");
     expect(screen.getByText("Sign in to Gmail.")).toBeTruthy();
     expect(screen.getByText("Coming")).toBeTruthy();
+  });
+});
+
+const access = (over = {}) => ({ state: "off", host: "laptop.tail1.ts.net", detail: "Tailscale is ready.", url: null, devices: [], ...over });
+
+describe("Phone", () => {
+  it("shows Tailscale's page to approve when turning on needs it", async () => {
+    routes = {
+      "GET /phone": () => access(),
+      "POST /phone/on": () => access({ problem: "Tailscale needs your OK once.", problemUrl: "https://login.tailscale.com/f/serve?node=1" }),
+    };
+    render(<Phone back={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Turn on phone access" }));
+    const link = await screen.findByRole("link", { name: "Open the Tailscale page" });
+    expect(link.getAttribute("href")).toBe("https://login.tailscale.com/f/serve?node=1");
+    expect(screen.queryByText("Pair a phone")).toBeNull();
+  });
+
+  it("shows a pairing code, and removes a phone", async () => {
+    let devices = [{ id: "a1", name: "iPhone", created: "2026-12-22T10:00:00Z" }];
+    routes = {
+      "GET /phone": () => access({ state: "on", url: "https://laptop.tail1.ts.net", devices }),
+      "POST /phone/code": () => ({ pin: "012345", expires: "2999-01-01T00:00:00Z" }),
+      "DELETE /phone/devices/a1": () => { devices = []; return undefined; },
+    };
+    render(<Phone back={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Pair a phone" }));
+    await screen.findByText("012 345");
+    fireEvent.click(screen.getByRole("button", { name: "Remove iPhone" }));
+    await screen.findByText("iPhone can't use Aide any more.");
+    expect(screen.queryByText("Paired phones")).toBeNull();
+  });
+});
+
+describe("Pair", () => {
+  it("keeps you on the screen after a wrong code, and lets you in after the right one", async () => {
+    routes = {}; // no route: the server says no
+    const onPaired = vi.fn();
+    render(<Pair onPaired={onPaired} />);
+    const type = (v: string) => fireEvent.change(screen.getByLabelText("6-digit code"), { target: { value: v } });
+    type("111111");
+    fireEvent.click(screen.getByRole("button", { name: "Pair this device" }));
+    await screen.findByRole("alert");
+    expect(onPaired).not.toHaveBeenCalled();
+    routes = { "POST /pair": () => ({ paired: true }) };
+    type("22 22-22");
+    fireEvent.click(screen.getByRole("button", { name: "Pair this device" }));
+    await waitFor(() => expect(onPaired).toHaveBeenCalled());
+    expect(calls.at(-1)?.body).toEqual({ pin: "222222" });
   });
 });
 

@@ -24,7 +24,7 @@ def test_missing_pieces_say_what_to_do(client):
 def test_later_phases_are_not_counted_as_missing(client):
     body = client.get("/api/setup").json()
     later = [c for c in body["checks"] if c["status"] == "later"]
-    assert {c["id"] for c in later} == {"calendar", "telegram", "phone"}
+    assert {c["id"] for c in later} == {"calendar", "telegram"}
     assert body["needed"] == len(body["checks"]) - len(later)
 
 

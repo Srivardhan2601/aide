@@ -19,17 +19,27 @@ export type Brief = {
   quiet: { active: boolean; until: string | null; allow: string[] };
 };
 export type Stats = { handledToday: number; pending: number; timeSavedMinutes: number; streakDays: number; timeSavedWeek: number[] };
-export type Health = { ok: boolean; drafter: string; model: string | null; gmail: boolean; undoSeconds: number };
+export type Health = { ok: boolean; drafter: string; model: string | null; gmail: boolean; undoSeconds: number; laptop: boolean };
 export type Profile = { name: string; formOfAddress: string; availability: string; needsConfirming: string[];
   exampleReplies: number; learnedReplies: number };
 export type AutoSend = { enabled: boolean; dailyCap: number; sentToday: number };
 export type SetupCheck = { id: string; title: string; status: "ok" | "todo" | "later"; detail: string; steps: string[] };
 export type Setup = { checks: SetupCheck[]; ready: number; needed: number };
+export type PhoneAccess = {
+  state: "missing" | "signed_out" | "off" | "on" | "error"; host: string | null; detail: string; url: string | null;
+  devices: { id: string; name: string; created: string }[]; problem?: string; problemUrl?: string | null;
+};
 export type Capture = { kind: "deadline"; deadline: Deadline } | { kind: "food"; order: unknown } | { kind: "note" };
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
+
+/** Fired when the server says this device isn't paired; the app then shows the pairing screen. */
+export const NEEDS_PAIRING = "aide:needs-pairing";
+const CANT_REACH = location.protocol === "https:"
+  ? "Can't reach your laptop. Check that it's awake and that Tailscale is connected on this phone."
+  : "Can't reach Aide. Is it running on this computer?";
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response;
@@ -40,11 +50,16 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
-    throw new ApiError(0, "Can't reach Aide. Is it running on this computer?");
+    throw new ApiError(0, CANT_REACH);
+  }
+  if (res.status === 502 || res.status === 504) { // from Tailscale, or from Aide with its own reason
+    const own = await res.json().catch(() => null);
+    throw new ApiError(res.status, own?.detail ?? "Your laptop is on, but Aide isn't running there.");
   }
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => null);
   if (!res.ok) {
+    if (res.status === 401) dispatchEvent(new Event(NEEDS_PAIRING));
     const d = data?.detail;
     const msg = typeof d === "string" ? d : Array.isArray(d) ? d.map((e) => e.msg).join("; ") : `Error ${res.status}`;
     throw new ApiError(res.status, msg);
@@ -76,6 +91,17 @@ export const api = {
 
   profile: () => call<Profile>("GET", "/profile"),
   saveProfile: (p: { formOfAddress?: string; availability?: string }) => call<Profile>("PATCH", "/profile", p),
+  pair: (pin: string) => call<{ paired: true }>("POST", "/pair", { pin }),
+  phone: () => call<PhoneAccess>("GET", "/phone"),
+  phoneOn: () => call<PhoneAccess>("POST", "/phone/on"),
+  phoneOff: () => call<PhoneAccess>("POST", "/phone/off"),
+  phoneCode: () => call<{ pin: string; expires: string }>("POST", "/phone/code"),
+  removePhone: (id: string) => call<void>("DELETE", `/phone/devices/${id}`),
+  pushKey: () => call<{ publicKey: string }>("GET", "/push"),
+  pushSubscribe: (s: { endpoint: string; keys: { p256dh: string; auth: string } }) => call<void>("POST", "/push/subscribe", s),
+  pushUnsubscribe: (endpoint: string) => call<void>("POST", "/push/unsubscribe", { endpoint }),
+  pushTest: () => call<{ sent: number }>("POST", "/push/test"),
+
   autosend: () => call<AutoSend>("GET", "/autosend"),
   setAutosend: (a: { enabled?: boolean; dailyCap?: number }) => call<AutoSend>("PUT", "/autosend", a),
 };

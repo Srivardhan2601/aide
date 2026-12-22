@@ -3,9 +3,10 @@ import { api } from "../../app/api";
 import { useLoad } from "../../app/useLoad";
 import { Badge, Button, Card, ListRow, Segmented, Switch, TextField, Toast } from "../../design/components";
 import type { ThemeChoice } from "../../design/theme";
+import { Notifications } from "../phone/Notifications";
 
 export function Settings({ theme, setTheme, go }: {
-  theme: ThemeChoice; setTheme: (t: ThemeChoice) => void; go: (r: "setup" | "design") => void;
+  theme: ThemeChoice; setTheme: (t: ThemeChoice) => void; go: (r: "setup" | "phone" | "design") => void;
 }) {
   const health = useLoad(api.health);
   const profile = useLoad(api.profile);
@@ -58,6 +59,17 @@ export function Settings({ theme, setTheme, go }: {
         {health.error && <p className="field-error">{health.error}</p>}
       </Card>
 
+      {h?.laptop && (
+        <Card>
+          <div className="row-between">
+            <div><h3>Phone</h3><p className="muted small">Use Aide on your phone, anywhere.</p></div>
+            <Button size="sm" onClick={() => go("phone")}>Phone</Button>
+          </div>
+        </Card>
+      )}
+
+      <Notifications onNote={setNote} />
+
       <Card>
         <h3>How Aide writes as you</h3>
         {profile.data?.needsConfirming.length ? (
@@ -76,8 +88,9 @@ export function Settings({ theme, setTheme, go }: {
 
       <Card>
         <h3>Auto-send</h3>
+        {h && !h.laptop && <p className="muted small top-gap-sm">You can only change this on your laptop.</p>}
         {auto.data && (
-          <Switch checked={auto.data.enabled} label="Send the safest replies myself"
+          <Switch disabled={!h?.laptop} checked={auto.data.enabled} label="Let Aide send the safest replies"
             hint={`Only "Auto-handle" replies to people you've replied to before, up to ${auto.data.dailyCap} a day, still with the undo window. Sent today: ${auto.data.sentToday}.`}
             onChange={async (v) => { try { auto.setData(await api.setAutosend({ enabled: v })); } catch (e) { fail(e); } }} />
         )}
