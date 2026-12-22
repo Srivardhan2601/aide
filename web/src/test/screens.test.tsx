@@ -130,12 +130,12 @@ describe("Setup", () => {
   it("lists each check with its next steps", async () => {
     routes = { "GET /setup": () => ({ ready: 1, needed: 2, checks: [
       { id: "claude", title: "Claude key", status: "ok", detail: "Drafting with Claude.", steps: [] },
-      { id: "gmail", title: "Gmail", status: "todo", detail: "Off.", steps: ["Start with start-with-gmail.cmd."] },
+      { id: "gmail", title: "Gmail", status: "todo", detail: "Off.", steps: ["Sign in to Gmail."] },
       { id: "phone", title: "Phone, anywhere", status: "later", detail: "Phase 3.", steps: [] },
     ] }) };
     render(<Setup back={() => {}} />);
     await screen.findByText("1 of 2 ready");
-    expect(screen.getByText("Start with start-with-gmail.cmd.")).toBeTruthy();
+    expect(screen.getByText("Sign in to Gmail.")).toBeTruthy();
     expect(screen.getByText("Coming")).toBeTruthy();
   });
 });

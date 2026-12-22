@@ -15,6 +15,7 @@ from ..channels import gmail as gmail_mod
 from .deps import Svc
 
 router = APIRouter(prefix="/api")
+RESTART = 'Restart Aide: "Stop Aide", then "Aide", in the Start menu.'
 
 
 def _check(id_: str, title: str, status: str, detail: str, steps: list[str] | None = None) -> dict:
@@ -26,26 +27,26 @@ def claude_check(s) -> dict:
         return _check("claude", "Claude key", "ok", f"Drafting with Claude ({s.settings.model}).")
     has_key = bool(os.environ.get("ANTHROPIC_API_KEY"))
     return _check("claude", "Claude key", "todo",
-                  "A key is set but Claude didn't start; check the server window for the reason." if has_key
+                  "A key is set but Claude didn't start; the reason is in server\\data\\logs\\aide.log." if has_key
                   else "Aide is using simple built-in drafts until you add a key.",
                   ["Get a key at console.anthropic.com → API keys.",
                    "Windows: Start → \"Edit environment variables for your account\" → New → "
                    "ANTHROPIC_API_KEY, paste the key.",
-                   "Close and reopen Aide."])
+                   RESTART])
 
 
 def gmail_check(s) -> dict:
     if s.gmail is not None:
         return _check("gmail", "Gmail", "ok", "Connected. New email is checked every "
                       f"{int(s.settings.gmail_poll_seconds)} seconds.")
-    if not s.settings.gmail:
-        return _check("gmail", "Gmail", "todo", "Off. Aide won't read or send email until you turn it on.",
-                      ["Start Aide with start-with-gmail.cmd (or set AIDE_GMAIL=on).",
-                       "The first time, a Google sign-in page opens: pick your account and allow access."])
-    has_creds = gmail_mod.CREDENTIALS_FILE.is_file()
-    return _check("gmail", "Gmail", "todo", "Turned on, but not signed in yet.",
-                  ([] if has_creds else [f"Put the credentials.json from Google Cloud in {gmail_mod.SECRETS_DIR}."])
-                  + ["Restart Aide and finish the Google sign-in in the browser."])
+    signed_in = gmail_mod.TOKEN_FILE.is_file()
+    steps = [] if gmail_mod.CREDENTIALS_FILE.is_file() else [
+        "Get credentials.json from Google Cloud (step by step: aide-backend\\GMAIL_SETUP.md) and save it in "
+        f"{gmail_mod.SECRETS_DIR}."]
+    steps += ["Open a terminal in the server folder and run: .venv\\Scripts\\python -m aide.gmail_signin", RESTART]
+    return _check("gmail", "Gmail", "todo",
+                  "Signed in before, but not connected now: the sign-in may have expired, or you were offline "
+                  "when Aide started." if signed_in else "Not signed in. Aide can't read or send email yet.", steps)
 
 
 def data_check(s) -> dict:
@@ -54,7 +55,7 @@ def data_check(s) -> dict:
     if n or learned:
         return _check("data", "Your Aide 1 data", "ok", f"{n} replies and {learned} learned examples are here.")
     return _check("data", "Your Aide 1 data", "todo", "Nothing imported yet (fine if you're starting fresh).",
-                  ["From the server folder: python -m aide.import_aide1 ..\\aide-backend"])
+                  ["Open a terminal in the server folder and run: .venv\\Scripts\\python -m aide.import_aide1"])
 
 
 @router.get("/setup")

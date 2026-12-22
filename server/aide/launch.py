@@ -10,6 +10,7 @@ it just opens the app.
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import os
 import signal
@@ -24,7 +25,6 @@ from pathlib import Path
 from .config import DATA_DIR, Settings
 
 LOG_DIR = DATA_DIR / "logs"
-PID_FILE = DATA_DIR / "aide.pid"
 START_TIMEOUT = 40.0
 
 
@@ -32,16 +32,22 @@ def url(port: int) -> str:
     return f"http://127.0.0.1:{port}"
 
 
-def probe(port: int) -> str:
-    """What's on the port: "aide2", "other" (something else, e.g. Aide 1) or "free"."""
+def health(port: int) -> dict | None:
+    """The answer on this port: None if nothing answers, {} if it's something that isn't Aide."""
     try:
         with urllib.request.urlopen(url(port) + "/api/health", timeout=2) as r:
-            body = json.loads(r.read() or b"{}")
-        return "aide2" if body.get("app") == "aide2" else "other"
-    except urllib.error.HTTPError:
-        return "other"  # something answers, but it isn't Aide 2
-    except (OSError, ValueError):
-        return "free"
+            body = json.loads(r.read())
+        return body if isinstance(body, dict) else {}
+    except (urllib.error.HTTPError, ValueError, http.client.HTTPException):
+        return {}
+    except OSError:
+        return None
+
+
+def probe(port: int) -> str:
+    """What's on the port: "aide2", "other" (something else, e.g. Aide 1) or "free"."""
+    h = health(port)
+    return "free" if h is None else "aide2" if h.get("app") == "aide2" else "other"
 
 
 def tell(message: str) -> None:
@@ -74,7 +80,6 @@ def start_server(port: int) -> subprocess.Popen:
         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         creationflags=flags, start_new_session=sys.platform != "win32",
     )
-    PID_FILE.write_text(str(proc.pid), encoding="utf-8")
     return proc
 
 
@@ -90,23 +95,17 @@ def wait_until_up(port: int, proc: subprocess.Popen, timeout: float = START_TIME
 
 
 def stop(port: int) -> bool:
-    try:
-        pid = int(PID_FILE.read_text(encoding="utf-8").strip())
-    except (OSError, ValueError):
+    """Stop the Aide that's answering now. It reports its own process id; a saved one could belong to
+    another program after a restart."""
+    h = health(port) or {}
+    if h.get("app") != "aide2":
         return False
-    try:
-        if sys.platform == "win32":
-            subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True, check=False)
-        else:
-            os.kill(pid, signal.SIGTERM)
-    except ProcessLookupError:
-        pass
-    PID_FILE.unlink(missing_ok=True)
-    for _ in range(25):
+    os.kill(int(h["pid"]), signal.SIGTERM)  # on Windows this ends the process
+    for _ in range(50):
         if probe(port) == "free":
             return True
         time.sleep(0.2)
-    return probe(port) == "free"
+    return False
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -121,7 +120,7 @@ def main(argv: list[str] | None = None) -> int:
             if not args.no_browser:
                 tell("Aide has stopped.")
             return 0
-        tell("Aide wasn't running in the background (or was started another way).")
+        tell("Aide isn't running.")
         return 1
 
     state = probe(port)

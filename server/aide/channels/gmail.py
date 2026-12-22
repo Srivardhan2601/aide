@@ -1,6 +1,6 @@
 """Gmail: read new mail into the approval queue, send approved replies in the same thread.
 
-Off unless AIDE_GMAIL=on and you've signed in once with `python gmail_auth.py`
+Off until you've signed in once with `python -m aide.gmail_signin`
 (see GMAIL_SETUP.md). Nothing is ever sent without your approval: an incoming email
 becomes a pending draft like any other message, and only an approved reply goes out,
 after the undo window.
@@ -28,7 +28,7 @@ SCOPES = [
 ]
 SECRETS_DIR = DATA_DIR / "secrets"              # Google sign-in; never in backups
 CREDENTIALS_FILE = SECRETS_DIR / "credentials.json"  # OAuth client, downloaded from Google Cloud
-TOKEN_FILE = SECRETS_DIR / "token.json"              # created by gmail_auth.py
+TOKEN_FILE = SECRETS_DIR / "token.json"              # created by aide/gmail_signin.py
 
 # Recent unread mail in the primary inbox. Promotions/social/updates are skipped.
 DEFAULT_QUERY = "in:inbox is:unread newer_than:2d -category:promotions -category:social -category:updates"
@@ -157,22 +157,22 @@ class Gmail:
 def connect() -> Gmail | None:
     """Build a real client from secrets/token.json, or return None with a clear log line."""
     if not TOKEN_FILE.exists():
-        log.warning("AIDE_GMAIL=on but %s is missing. Run `python gmail_auth.py` first (see GMAIL_SETUP.md).", TOKEN_FILE)
+        log.warning("AIDE_GMAIL=on but %s is missing. Run `python -m aide.gmail_signin` first.", TOKEN_FILE)
         return None
     try:
         from google.auth.transport.requests import Request
         from google.oauth2.credentials import Credentials
         from googleapiclient.discovery import build
     except ImportError:
-        log.error("Gmail libraries aren't installed. Run `pip install -r requirements.txt`.")
+        log.error("Gmail libraries aren't installed. Run install.cmd again.")
         return None
 
-    creds = Credentials.from_authorized_user_file(str(TOKEN_FILE), SCOPES)
-    if not creds.valid:
-        if creds.expired and creds.refresh_token:
+    try:
+        creds = Credentials.from_authorized_user_file(str(TOKEN_FILE), SCOPES)
+        if not creds.valid:
             creds.refresh(Request())
             Path(TOKEN_FILE).write_text(creds.to_json(), encoding="utf-8")
-        else:
-            log.error("Gmail sign-in has expired. Run `python gmail_auth.py` again.")
-            return None
+    except Exception as e:  # noqa: BLE001 - expired, revoked or offline: Aide still starts, without Gmail
+        log.error("Couldn't connect to Gmail (%s). If you're online, run `python -m aide.gmail_signin` again.", e)
+        return None
     return Gmail(build("gmail", "v1", credentials=creds, cache_discovery=False))

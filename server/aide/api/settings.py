@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 from datetime import datetime
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
@@ -44,7 +45,7 @@ class AutoSendIn(BaseModel):
 
 @router.get("/health")
 def health(s: Svc):
-    return {"ok": True, "app": "aide2", "drafter": s.drafter.kind, "model": s.settings.model if s.drafter.kind == "claude" else None,
+    return {"ok": True, "app": "aide2", "pid": os.getpid(), "drafter": s.drafter.kind, "model": s.settings.model if s.drafter.kind == "claude" else None,
             "gmail": s.gmail is not None, "undoSeconds": s.settings.undo_seconds}
 
 

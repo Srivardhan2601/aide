@@ -154,7 +154,7 @@ if (Test-Path $aide2Db) {
     if (Ask 'Bring your Aide 1 replies, tasks and settings over? (Aide 1 is only read, never changed.)') {
         Push-Location $Server
         try { & $Py -m aide.import_aide1 (Join-Path $Root 'aide-backend') } finally { Pop-Location }
-        if ($LASTEXITCODE) { Note 'The import did not finish (see above). Aide 2 still works; you can run it later from Settings > Setup.' }
+        if ($LASTEXITCODE) { Note 'The import did not finish (see above). Aide 2 still works; Settings > Setup shows how to try again.' }
     }
 } else {
     Ok 'No Aide 1 data found: starting fresh.'

@@ -17,7 +17,6 @@ def free_port() -> int:
 @pytest.fixture
 def where(tmp_path, monkeypatch):
     monkeypatch.setattr(launch, "LOG_DIR", tmp_path / "logs")
-    monkeypatch.setattr(launch, "PID_FILE", tmp_path / "aide.pid")
     monkeypatch.setenv("AIDE_DB", str(tmp_path / "aide.db"))
     port = free_port()
     monkeypatch.setenv("AIDE_PORT", str(port))
@@ -38,14 +37,13 @@ def test_starts_in_background_then_reuses_and_stops(where):
         assert launch.probe(port) == "aide2"
         assert opened == [launch.url(port)]
         assert (tmp / "logs" / "aide.log").read_text(encoding="utf-8")  # output went to the log
-        pid = (tmp / "aide.pid").read_text()
+        pid = launch.health(port)["pid"]
         assert launch.main(["--no-browser"]) == 0  # already up: nothing new started
-        assert (tmp / "aide.pid").read_text() == pid
+        assert launch.health(port)["pid"] == pid
         assert opened == [launch.url(port)]
     finally:
         assert launch.main(["--stop", "--no-browser"]) == 0
     assert launch.probe(port) == "free"
-    assert not (tmp / "aide.pid").exists()
 
 
 def test_wont_start_when_another_app_has_the_port(where):
@@ -65,6 +63,7 @@ def test_wont_start_when_another_app_has_the_port(where):
     try:
         assert launch.probe(port) == "other"
         assert launch.main([]) == 1
+        assert launch.stop(port) is False  # never stops someone else's program
         assert opened and opened[0][0] == "told" and "Aide 1" in opened[0][1]
     finally:
         srv.shutdown()
