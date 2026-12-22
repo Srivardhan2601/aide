@@ -39,5 +39,5 @@ aide-backend/certs/
 node_modules/
 web/dist/
 *.egg-info/
-server/secrets/
-server/backups/
+server/data/
+

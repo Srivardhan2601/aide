@@ -47,6 +47,8 @@ def migrate(conn: sqlite3.Connection) -> int:
 
 def connect(path: Path | str) -> sqlite3.Connection:
     """Open the database, ready to use: rows by name, foreign keys on, migrations applied."""
+    if str(path) != ":memory:":
+        Path(path).parent.mkdir(parents=True, exist_ok=True)  # first run: data/ doesn't exist yet
     conn = sqlite3.connect(str(path), check_same_thread=False, isolation_level=None)  # we manage transactions
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")

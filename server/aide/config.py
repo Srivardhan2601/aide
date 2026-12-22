@@ -3,13 +3,15 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
 
 SERVER_DIR = Path(__file__).resolve().parent.parent
-CONFIG_DIR = SERVER_DIR / "config"
+CONFIG_DIR = SERVER_DIR / "config"                   # defaults shipped with Aide (in git)
+DATA_DIR = Path(os.environ.get("AIDE_DATA_DIR", SERVER_DIR / "data"))  # everything personal (git-ignored)
 DEFAULT_UI_DIR = SERVER_DIR.parent / "web" / "dist"  # the built React app
-DEFAULT_DB = SERVER_DIR / "aide.db"
+DEFAULT_DB = DATA_DIR / "aide.db"
 
 DEFAULT_MODEL = "claude-opus-5-6"  # set AIDE_MODEL=claude-sonnet-5-5 for roughly half the cost
 
@@ -53,8 +55,15 @@ class Settings:
 
 
 def config_dir() -> Path:
-    """Where style_profile.json and rules.json live (AIDE_CONFIG_DIR overrides, e.g. in tests)."""
-    return Path(os.environ.get("AIDE_CONFIG_DIR", CONFIG_DIR))
+    """Your profile, rules and food preferences: data/config, started from the shipped defaults on first use.
+    (AIDE_CONFIG_DIR overrides, e.g. in tests.)"""
+    override = os.environ.get("AIDE_CONFIG_DIR")
+    if override:
+        return Path(override)
+    mine = DATA_DIR / "config"
+    if not mine.is_dir():
+        shutil.copytree(CONFIG_DIR, mine)
+    return mine
 
 
 def load_json(name: str) -> dict:

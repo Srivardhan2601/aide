@@ -21,6 +21,11 @@ def test_fresh_database_gets_every_migration(tmp_path):
     assert {"snooze_until", "auto_sent", "ai_draft"} <= cols  # Aide 1's later additions are in the base schema
 
 
+def test_first_run_creates_the_data_folder(tmp_path):
+    db.connect(tmp_path / "new" / "data" / "aide.db").close()
+    assert (tmp_path / "new" / "data" / "aide.db").is_file()
+
+
 def test_migrating_twice_changes_nothing(tmp_path):
     path = tmp_path / "a.db"
     db.connect(path).close()
@@ -53,3 +58,15 @@ def test_migration_names_are_checked(tmp_path, monkeypatch):
     monkeypatch.setattr(db, "MIGRATIONS_DIR", tmp_path)
     with pytest.raises(RuntimeError, match="no gaps"):
         db.migrations()
+
+
+def test_your_settings_live_in_the_data_folder(tmp_path, monkeypatch):
+    """Personal settings start as a copy of the shipped defaults, outside git; the defaults never change."""
+    from aide import config
+    monkeypatch.delenv("AIDE_CONFIG_DIR")
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path / "data")
+    shipped = (config.CONFIG_DIR / "rules.json").read_text(encoding="utf-8")
+    config.save_json("rules.json", {"changed": True})
+    assert (tmp_path / "data" / "config" / "style_profile.json").is_file()   # seeded from defaults
+    assert config.load_json("rules.json") == {"changed": True}
+    assert (config.CONFIG_DIR / "rules.json").read_text(encoding="utf-8") == shipped
