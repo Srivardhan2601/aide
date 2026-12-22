@@ -1,0 +1,130 @@
+/* Aide design tokens: the only place colours, type, spacing, radius and motion are defined.
+   Components use these variables and never raw values.
+   Light = "Test match day" (whites, pitch green, red ball).
+   Dark  = "Day-night under floodlights" (night outfield, pink ball). */
+
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* Surfaces */
+  --bg: #f6f1e4;            /* ivory: cricket whites, old scorecard paper */
+  --surface: #fffdf7;
+  --surface-2: #efe8d6;
+  --border: #dcd2ba;
+  --border-strong: #b9ad8f;
+
+  /* Text */
+  --text: #17261b;
+  --text-2: #415244;
+  --muted: #5d6b5f;
+
+  /* Brand */
+  --pitch: #1f5a3a;         /* primary: deep outfield green */
+  --on-pitch: #ffffff;
+  --pitch-soft: #dde9dc;
+  --ball: #a8232b;          /* accent: cherry-red ball */
+  --on-ball: #ffffff;
+  --ball-soft: #f6dcdc;
+  --willow: #6e5320;        /* warm accent text: bat willow */
+  --willow-soft: #f1e6cc;
+
+  /* Status */
+  --success: #23683f;
+  --success-soft: #dcecdf;
+  --warn: #855b00;
+  --warn-soft: #f7e7c2;
+  --danger: var(--ball);
+  --danger-soft: var(--ball-soft);
+
+  /* Scoreboard */
+  --board: #123d2b;
+  --board-text: #f3efe2;
+  --board-lit: #f2c94c;     /* yellow bulbs */
+
+  /* Outfield stripes (mown grass) */
+  --stripe-a: #22603e;
+  --stripe-b: #1d5636;
+  --on-stripe: #ffffff;
+
+  --shadow: 0 1px 2px rgb(23 38 27 / 0.06), 0 6px 18px rgb(23 38 27 / 0.08);
+  --focus: 0 0 0 3px rgb(31 90 58 / 0.35);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #0b1511;            /* night outfield */
+  --surface: #12211a;
+  --surface-2: #192d23;
+  --border: #284034;
+  --border-strong: #3b5a4a;
+
+  --text: #edf3ec;
+  --text-2: #bccabf;
+  --muted: #93a698;
+
+  --pitch: #63c389;         /* floodlit green */
+  --on-pitch: #08120d;
+  --pitch-soft: #173a28;
+  --ball: #ff6f9c;          /* pink ball: day-night Tests */
+  --on-ball: #1a0710;
+  --ball-soft: #3a1825;
+  --willow: #e0be7c;
+  --willow-soft: #2e2615;
+
+  --success: #6fd197;
+  --success-soft: #163a26;
+  --warn: #f0c260;
+  --warn-soft: #352a10;
+  --danger: var(--ball);
+  --danger-soft: var(--ball-soft);
+
+  --board: #06100b;
+  --board-text: #eef3ea;
+  --board-lit: #f2c94c;
+
+  --stripe-a: #10251b;
+  --stripe-b: #0d2017;
+  --on-stripe: #edf3ec;
+
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.35);
+  --focus: 0 0 0 3px rgb(99 195 137 / 0.45);
+}
+
+:root {
+  /* Type: almanac serif for headings, clean sans for reading, scoreboard numerals for stats */
+  --font-display: "Fraunces Variable", Georgia, serif;
+  --font-body: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-score: "Barlow Condensed", "Arial Narrow", sans-serif;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+  --text-3xl: 2.25rem;
+
+  /* Spacing: 4px steps */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-pill: 999px;
+
+  --tap: 44px;              /* minimum touch target */
+  --ease: 160ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --ease: 0ms linear; }
+}
