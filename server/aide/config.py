@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -58,6 +59,9 @@ class Settings:
         )
 
 
+_first_use = threading.Lock()
+
+
 def config_dir() -> Path:
     """Your profile, rules and food preferences: data/config, started from the shipped defaults on first use.
     (AIDE_CONFIG_DIR overrides, e.g. in tests.)"""
@@ -65,8 +69,11 @@ def config_dir() -> Path:
     if override:
         return Path(override)
     mine = DATA_DIR / "config"
-    if not mine.is_dir():
-        shutil.copytree(CONFIG_DIR, mine)
+    with _first_use:  # two requests at once on a new install must not both create it
+        if not mine.is_dir():
+            half = mine.with_name("config.new")  # finished, then renamed: never a half-copied folder
+            shutil.copytree(CONFIG_DIR, half, dirs_exist_ok=True)
+            half.rename(mine)
     return mine
 
 

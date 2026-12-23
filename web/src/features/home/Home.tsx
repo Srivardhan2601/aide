@@ -1,6 +1,7 @@
 import { api, type Deadline } from "../../app/api";
 import { useLoad } from "../../app/useLoad";
-import { Badge, BallSpinner, Button, Card, EmptyState, ListRow, Overs, Scoreboard } from "../../design/components";
+import { Badge, BallSpinner, Button, Card, EmptyState, Icon, ListRow, Overs, Scoreboard } from "../../design/components";
+import { Quiet } from "./Quiet";
 import { dueLabel, fmtMinutes } from "../../app/format";
 
 /** Home: the day's scoreboard, what needs you, and what's due. */
@@ -20,6 +21,11 @@ export function Home({ go }: { go: (r: "approvals" | "tasks" | "setup" | "study"
       <header className="screen-head">
         <p className="eyebrow">{new Date(b.date + "T00:00").toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}</p>
         <h1>{b.headline}</h1>
+        <nav className="row" aria-label="Quick actions">
+          <a className="btn btn-secondary btn-sm" href="#/talk"><Icon name="mic" size={16} />Talk</a>
+          <a className="btn btn-secondary btn-sm" href="#/search"><Icon name="search" size={16} />Search</a>
+          <a className="btn btn-secondary btn-sm" href="#/food">Food{b.foodOpen ? ` (${b.foodOpen})` : ""}</a>
+        </nav>
       </header>
 
       {b.problems.map((p) => (
@@ -110,9 +116,7 @@ export function Home({ go }: { go: (r: "approvals" | "tasks" | "setup" | "study"
         )}
       </Card>
 
-      {b.quiet.active && (
-        <p className="muted small center">Quiet mode is on{b.quiet.until ? ` until ${new Date(b.quiet.until).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : ""}.</p>
-      )}
+      <Quiet quiet={b.quiet} onChange={(quiet) => brief.setData((x) => x && { ...x, quiet })} />
     </div>
   );
 }

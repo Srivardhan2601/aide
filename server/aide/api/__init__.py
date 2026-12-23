@@ -55,6 +55,10 @@ def create_app(settings: Settings | None = None, drafter=None, gmail=None, calen
     async def telegram_loop():
         while True:
             await asyncio.to_thread(services.check_telegram)
+            try:
+                await asyncio.to_thread(services.check_reminders, lambda: tasks.build_brief(services)["headline"])
+            except Exception:  # noqa: BLE001 - a missed reminder shouldn't stop message checks
+                log.exception("Couldn't check reminders.")
             await asyncio.sleep(TELEGRAM_SECONDS)
 
     @asynccontextmanager

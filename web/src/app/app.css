@@ -42,7 +42,8 @@
   white-space: pre-wrap; overflow-wrap: anywhere;
 }
 .tone-row { display: flex; flex-wrap: wrap; gap: var(--space-1); }
-.approval-actions { display: grid; grid-template-columns: 1fr 2fr; gap: var(--space-3); }
+.approval-actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.approval-actions .btn-primary { grid-column: 1 / -1; order: -1; }
 .approval-actions .btn { justify-content: center; }
 .stumps-hero { display: flex; justify-content: center; padding-top: var(--space-4); }
 
@@ -54,6 +55,26 @@
 .task .check-row { flex: 1 1 180px; min-width: 0; }
 .task .check-label { overflow-wrap: anywhere; }
 .task-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0 var(--space-2); margin-left: auto; }
+
+/* Talk, food, activity, search */
+a.btn { text-decoration: none; }
+.speak-field { display: grid; grid-template-columns: minmax(0, 1fr); }
+.speak-field:has(.icon-btn) { grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); }
+.speak-field .icon-btn { margin-top: 26px; }
+[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--ball); }
+.talk-log { display: grid; gap: var(--space-3); max-height: 46dvh; overflow-y: auto; }
+.talk-line { max-width: 88%; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--surface-2); overflow-wrap: anywhere; }
+.talk-you { justify-self: end; background: var(--pitch-soft); }
+.talk-status { min-height: 1.6em; margin: var(--space-3) 0; }
+.draft { white-space: pre-wrap; overflow-wrap: anywhere; }
+.check-list { list-style: none; margin: var(--space-4) 0 0; padding: 0; display: grid; gap: var(--space-2); }
+.check-list li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-2); align-items: start; font-size: var(--text-sm); }
+.clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.found { padding: var(--space-3) 0; border-bottom: 1px solid var(--border); }
+.found:last-child { border-bottom: 0; }
+.day-bars { list-style: none; margin: var(--space-4) 0; padding: 0; display: grid; grid-template-columns: repeat(7, 1fr); align-items: end; justify-items: center; }
+.day-bars li { display: grid; justify-items: center; gap: 4px; }
+.day-bars .bar { width: 20px; min-height: 2px; border-radius: 4px 4px 0 0; background: var(--pitch); }
 
 /* Study */
 .topic-list { list-style: none; margin: var(--space-3) 0 0; padding: 0; display: grid; }

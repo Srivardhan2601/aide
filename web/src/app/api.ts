@@ -19,7 +19,7 @@ export type Brief = {
   overdue: Deadline[]; today: Deadline[]; tomorrow: Deadline[]; thisWeek: Deadline[];
   study: StudyItem[]; exams: { title: string; date: string; time: string | null; days: number }[]; quizDue: number; foodOpen: number; handledYesterday: number;
   calendar: { title: string; allDay: boolean; start: string; end: string }[]; problems: { title: string; text: string; where: string }[];
-  quiet: { active: boolean; until: string | null; allow: string[] };
+  quiet: { active: boolean; until: string | null; allow: string[]; held: number };
 };
 export type Stats = { handledToday: number; pending: number; timeSavedMinutes: number; streakDays: number; timeSavedWeek: number[] };
 export type Health = { ok: boolean; drafter: string; model: string | null; gmail: boolean; telegram: boolean; undoSeconds: number; laptop: boolean };
@@ -31,6 +31,26 @@ export type Setup = { checks: SetupCheck[]; ready: number; needed: number };
 export type PhoneAccess = {
   state: "missing" | "signed_out" | "off" | "on" | "error"; host: string | null; detail: string; url: string | null;
   devices: { id: string; name: string; created: string }[]; problem?: string; problemUrl?: string | null;
+};
+export type TalkAnswer = { intent: string; say: string; view?: string; action?: string; end?: boolean };
+export type VoiceCommand = { cmd: string; instruction?: string; when?: string; confirm: "yes" | "no" | "unknown" };
+export type FoodItem = { name: string; qty: number; notes: string };
+export type FoodOrder = {
+  id: number; request: string; app: "swiggy" | "zomato"; appLabel: string; restaurant: string; items: FoodItem[]; budget: number | null; notes: string;
+  status: "planned" | "approved" | "ordered" | "cancelled"; checks: { level: "ok" | "info" | "warn" | "block"; text: string }[]; canApprove: boolean; handoffPrompt: string | null;
+};
+export type FoodPrefs = { area: string; diet: string; spice: string; budgetCap: number | null; preferredApp: "swiggy" | "zomato"; favorites: string[]; avoid: string[]; notes: string };
+export type Person = { name: string; messages: number; last: string | null; channels: string[]; notes: string };
+export type ActivityItem = { id: number; channel: string; from: string; status: "sent" | "skipped"; text: string; original: string; at: string; transport: string | null; auto: boolean };
+export type LearnedReply = { id: number; from: string; channel: string; message: string; aiDraft: string; reply: string; at: string };
+export type Weekly = {
+  days: { date: string; handled: number }[]; handled: number; previousWeek: number; received: number; skipped: number; edited: number; timeSavedMinutes: number;
+  medianReplyMinutes: number | null; busiestDay: string | null; topPeople: { name: string; channel: string; messages: number }[]; deadlinesDone: number;
+};
+export type Rules = { auto: string[]; ask: string[]; never: string[]; hardRules: string[] };
+export type SearchResults = {
+  messages: { id: number; channel: string; from: string; text: string; reply: string; status: string; at: string }[]; deadlines: { id: number; title: string; dueDate: string; done: boolean }[];
+  food: { id: number; request: string; status: string }[]; people: { name: string; notes: string }[]; study: { id: number; name: string; examDate: string }[];
 };
 export type Score = "right" | "partly" | "wrong";
 export type StudySession = { id: number; subject: string; topic: string; kind: string; day: string; minutes: number; done: boolean; at?: string | null };
@@ -118,6 +138,28 @@ export const api = {
   phoneOff: () => call<PhoneAccess>("POST", "/phone/off"),
   phoneCode: () => call<{ pin: string; expires: string }>("POST", "/phone/code"),
   removePhone: (id: string) => call<void>("DELETE", `/phone/devices/${id}`),
+  talk: (text: string) => call<TalkAnswer>("POST", "/voice/talk", { text: text.slice(0, 500) }),
+  voiceCommand: (text: string) => call<VoiceCommand>("POST", "/voice/command", { text: text.slice(0, 500) }),
+  later: (id: number, until: Date) => call<Approval>("POST", `/approvals/${id}/snooze`, { until: until.toISOString() }),
+  snoozed: () => call<Approval[]>("GET", "/approvals/snoozed"),
+  bringBack: (id: number) => call<Approval>("POST", `/approvals/${id}/unsnooze`),
+  setQuiet: (q: { until: string | null; allow: string[] }) => call<Brief["quiet"]>("PUT", "/quiet", q),
+  food: () => call<FoodOrder[]>("GET", "/food/orders"),
+  foodPlan: (text: string) => call<FoodOrder>("POST", "/food/orders", { text }),
+  foodEdit: (id: number, p: Partial<Pick<FoodOrder, "app" | "restaurant" | "budget" | "items">>) => call<FoodOrder>("PATCH", `/food/orders/${id}`, p),
+  foodDo: (id: number, what: "approve" | "ordered" | "cancel") => call<FoodOrder>("POST", `/food/orders/${id}/${what}`),
+  foodPrefs: () => call<FoodPrefs>("GET", "/food/profile"),
+  foodSavePrefs: (p: FoodPrefs) => call<FoodPrefs>("PATCH", "/food/profile", p),
+  people: () => call<Person[]>("GET", "/people"),
+  savePerson: (name: string, notes: string) => call<unknown>("PUT", `/people/${encodeURIComponent(name)}`, { notes }),
+  activity: () => call<ActivityItem[]>("GET", "/activity"),
+  weekly: () => call<Weekly>("GET", "/weekly"),
+  learned: () => call<LearnedReply[]>("GET", "/learned"),
+  forget: (id: number) => call<void>("DELETE", `/learned/${id}`),
+  rules: () => call<Rules>("GET", "/rules"),
+  saveRules: (r: Pick<Rules, "auto" | "ask" | "never">) => call<Rules>("PUT", "/rules", r),
+  search: (q: string) => call<SearchResults>("GET", `/search?q=${encodeURIComponent(q)}`),
+  restore: (file: Blob) => call<{ safetyCopy: string }>("POST", "/backup/restore", file),
   study: () => call<Study>("GET", "/study"),
   studyAdd: (s: { name: string; examDate: string; topics: string[] }) => call<Study>("POST", "/study/subjects", s),
   studyEdit: (id: number, s: { examDate?: string; topics?: string[] }) => call<Study>("PATCH", `/study/subjects/${id}`, s),

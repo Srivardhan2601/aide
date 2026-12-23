@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../../app/api";
 import { useLoad } from "../../app/useLoad";
-import { Badge, Button, Card, ListRow, Segmented, Switch, TextField, Toast } from "../../design/components";
+import { Badge, Button, Card, ListRow, Segmented, Select, Switch, TextField, Toast } from "../../design/components";
 import type { ThemeChoice } from "../../design/theme";
 import { Notifications } from "../phone/Notifications";
 
@@ -89,6 +89,14 @@ export function Settings({ theme, setTheme, go }: {
       <Notifications onNote={setNote} />
 
       <Card>
+        <h3>More</h3>
+        <ListRow title={<a href="#/people">People</a>} subtitle="Notes that shape replies to someone" />
+        <ListRow title={<a href="#/rules">Rules</a>} subtitle="What waits for you, and what never goes" />
+        <ListRow title={<a href="#/activity">Activity</a>} subtitle="Past replies, your week, what Aide learned" />
+        {h?.laptop && <ListRow title={<a href="#/backup">Backup</a>} subtitle="Save everything, or bring it back" />}
+      </Card>
+
+      <Card>
         <h3>How Aide writes as you</h3>
         {profile.data?.needsConfirming.length ? (
           <p className="muted small">Please confirm these so drafts sound right.</p>
@@ -111,6 +119,10 @@ export function Settings({ theme, setTheme, go }: {
           <Switch disabled={!h?.laptop} checked={auto.data.enabled} label="Let Aide send the safest replies"
             hint={`Only "Auto-handle" replies to people you've replied to before, up to ${auto.data.dailyCap} a day, still with the undo window. Sent today: ${auto.data.sentToday}.`}
             onChange={async (v) => { try { auto.setData(await api.setAutosend({ enabled: v })); } catch (e) { fail(e); } }} />
+        )}
+        {auto.data?.enabled && h?.laptop && (
+          <Select label="At most, a day" value={String(auto.data.dailyCap)} options={[...new Set([1, 3, 5, 10, 20, 50, auto.data.dailyCap])].sort((x, y) => x - y).map((n) => ({ value: String(n), label: String(n) }))}
+            onChange={async (e) => { try { auto.setData(await api.setAutosend({ dailyCap: Number(e.target.value) })); } catch (err) { fail(err); } }} />
         )}
       </Card>
 

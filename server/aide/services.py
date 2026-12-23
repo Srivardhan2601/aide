@@ -283,6 +283,30 @@ class Services:
         r = show[0]
         return self.push.send(r["sender"], "Urgent: a reply is ready to review." if urgent else "A reply is ready to review.")
 
+    def check_reminders(self, headline, now: datetime | None = None) -> int:
+        """The morning summary (once, 8 AM to noon) and timed tasks an hour before. Each goes out once.
+        In quiet mode only exams get through."""
+        if not self.push.subs():
+            return 0
+        now = now or datetime.now()
+        quiet, today, sent = self.quiet_state()["active"], now.date().isoformat(), 0
+        done = self.db.get_setting("reminded", {}) or {}
+        if done.get("day") != today:
+            done = {"day": today, "tasks": done.get("tasks", [])[-100:]}
+        if 8 <= now.hour < 12 and not quiet and not done.get("morning"):
+            done["morning"] = True
+            sent += self.push.send("Good morning", headline(), route="home")
+        for d in self.db.list_deadlines():
+            if not d["due_time"] or (quiet and d["kind"] != "exam"):
+                continue
+            at = datetime.combine(date.fromisoformat(d["due_date"]), time.fromisoformat(d["due_time"]))
+            key = f"{d['id']} {at.isoformat()}"  # a changed time reminds again
+            if timedelta(0) < at - now <= timedelta(hours=1) and key not in done["tasks"]:
+                done["tasks"].append(key)
+                sent += self.push.send(d["title"], f"At {availability.clock(at)}.", route="tasks")
+        self.db.set_setting("reminded", done)
+        return sent
+
     # ----- quiet mode --------------------------------------------------------
     def quiet_state(self) -> dict:
         q = self.db.get_setting("quiet", {}) or {}

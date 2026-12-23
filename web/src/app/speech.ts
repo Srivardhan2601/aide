@@ -41,6 +41,42 @@ export function useDictation(onText: (text: string) => void, onProblem: (why: st
   return { supported: !!Speech(), listening, start, stop };
 }
 
+/** Hear one thing said, then stop. Resolves with "" if nothing was heard. `onPartial` shows words as they come. */
+export function listenOnce(onPartial: (text: string) => void): { heard: Promise<string>; cancel: () => void } | null {
+  const S = Speech();
+  if (!S) return null;
+  hush();
+  const r = new S();
+  r.lang = "en-IN";
+  r.interimResults = true;
+  r.continuous = false;
+  let text = "";
+  const heard = new Promise<string>((resolve, reject) => {
+    r.onresult = (e) => { text = Array.from(e.results, (x) => x[0]!.transcript).join("").trim(); onPartial(text); };
+    r.onerror = (e) => { if (e.error !== "aborted" && e.error !== "no-speech") reject(new Error(WHY[e.error] ?? "Couldn't hear that.")); };
+    r.onend = () => resolve(text);
+  });
+  r.start();
+  return { heard, cancel: () => { text = ""; r.abort(); } };
+}
+export const canListen = () => !!Speech();
+
+/** Say something and wait until it's finished. One sentence at a time: Chrome cuts long speech off. */
+export async function speak(text: string, still: () => boolean): Promise<void> {
+  if (!canSpeak()) return;
+  hush();
+  for (const part of text.match(/[^.!?]+[.!?]*/g) ?? []) {
+    if (!still()) return;
+    await new Promise<void>((done) => {
+      const u = new SpeechSynthesisUtterance(part.trim());
+      u.lang = "en-IN";
+      const guard = setTimeout(done, 2500 + part.length * 90); // some browsers never say they've finished
+      u.onend = u.onerror = () => { clearTimeout(guard); done(); };
+      speechSynthesis.speak(u);
+    });
+  }
+}
+
 export const canSpeak = () => "speechSynthesis" in window;
 export function say(text: string): void {
   if (!canSpeak()) return;

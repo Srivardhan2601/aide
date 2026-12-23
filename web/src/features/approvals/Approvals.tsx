@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import { api, type Approval } from "../../app/api";
+import { api, type Approval, type Brief } from "../../app/api";
 import { CHANNEL_LABEL } from "../../app/format";
+import { SpeakField } from "../../app/ScreenBits";
+import { laterOptions, type Later } from "../../app/snooze";
 import { useLoad } from "../../app/useLoad";
 import {
-  Avatar, Badge, BallSpinner, Button, Card, EmptyState, IconButton, Select, Sheet, SixHit, Stumps, TextArea,
+  Avatar, Badge, BallSpinner, Button, Card, EmptyState, Icon, IconButton, ListRow, Select, Sheet, SixHit, Stumps, TextArea,
   TextField, ThirdUmpire, Toast, UndoDelivery,
 } from "../../design/components";
 import { LoadError } from "../home/Home";
 
 type Leaving = { id: number; kind: "six" | "skip" };
+const when = (iso: string) => new Date(iso).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" });
 type Sending = { id: number; text: string; key: number };
 const TONES = [["shorter", "Shorter"], ["warmer", "Warmer"], ["formal", "Formal"]] as const;
 const LEAVE_MS = { six: 700, skip: 420 };
@@ -18,6 +21,10 @@ const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").match
     redrafts go to the third umpire; clearing the queue knocks the bails off. Nothing sends without Approve. */
 export function Approvals({ undoSeconds }: { undoSeconds: number }) {
   const q = useLoad(api.pending, true);
+  const snoozed = useLoad(api.snoozed, true);
+  const [later, setLater] = useState<Approval | null>(null);
+  const [exams, setExams] = useState<Brief["exams"]>([]);
+  useEffect(() => { api.brief().then((b) => setExams(b.exams)).catch(() => {}); }, []);
   const [leaving, setLeaving] = useState<Leaving | null>(null);
   const [sending, setSending] = useState<Sending | null>(null);
   const [reviewing, setReviewing] = useState<number | null>(null);
@@ -78,6 +85,17 @@ export function Approvals({ undoSeconds }: { undoSeconds: number }) {
     leave(a.id, "skip");
   }
 
+  async function putOff(a: Approval, l: Later) {
+    setLater(null);
+    try { await api.later(a.id, l.until); } catch (e) { fail(e); void q.reload(); return; }
+    setNote(`Back ${when(l.until.toISOString())}.`);
+    leave(a.id, "skip");
+    void snoozed.reload();
+  }
+  async function bringBack(a: Approval) {
+    try { const b = await api.bringBack(a.id); q.setData((l) => [b, ...(l ?? [])]); snoozed.setData((l) => (l ?? []).filter((x) => x.id !== a.id)); } catch (e) { fail(e); }
+  }
+
   async function redo(a: Approval, run: () => Promise<Approval>) {
     setReviewing(a.id);
     try {
@@ -98,6 +116,7 @@ export function Approvals({ undoSeconds }: { undoSeconds: number }) {
           <h1>{list.length === 0 ? "All clear" : list.length === 1 ? "1 to review" : `${list.length} to review`}</h1>
         </div>
         <div className="row">
+          {list.length > 0 && <a className="icon-btn" href="#/replies" aria-label="Go through replies by voice" title="Go through replies by voice"><Icon name="mic" /></a>}
           <IconButton icon="plus" label="Paste a message" onClick={() => setPasteOpen(true)} />
           <IconButton icon="refresh" label="Refresh" onClick={() => q.reload()} />
         </div>
@@ -145,6 +164,7 @@ export function Approvals({ undoSeconds }: { undoSeconds: number }) {
                 </div>
                 <div className="approval-actions">
                   <Button variant="ghost" icon="skip" disabled={busy} onClick={() => skip(a)}>Skip</Button>
+                  <Button variant="ghost" icon="clock" disabled={busy} onClick={() => setLater(a)}>Later</Button>
                   <Button variant="primary" icon={a.delivers ? "send" : "check"} disabled={busy || !draft.trim()} onClick={() => approve(a)}>
                     {a.delivers ? "Approve" : "Approve and copy"}</Button>
                 </div>
@@ -153,6 +173,16 @@ export function Approvals({ undoSeconds }: { undoSeconds: number }) {
           })}
         </div>
       )}
+
+      {(snoozed.data ?? []).length > 0 && (
+        <Card>
+          <h3>For later</h3>
+          {snoozed.data!.map((a) => <ListRow key={a.id} title={a.from} subtitle={`Back ${when(a.snoozeUntil!)}`} trailing={<Button size="sm" onClick={() => bringBack(a)}>Now</Button>} />)}
+        </Card>
+      )}
+      <Sheet open={!!later} title="Remind me" onClose={() => setLater(null)}>
+        <div className="stack-sm">{later && laterOptions(exams).map((l) => <Button key={l.key} onClick={() => putOff(later, l)}>{l.label}</Button>)}</div>
+      </Sheet>
 
       <div className="toast-dock">
         {sending ? (
@@ -182,8 +212,7 @@ function ReviseButton({ disabled, onRevise }: { disabled: boolean; onRevise: (te
       <Button size="sm" variant="ghost" icon="pencil" disabled={disabled} onClick={() => setOpen(true)}>Change…</Button>
       <Sheet open={open} title="Change this reply" onClose={() => setOpen(false)}>
         <form className="stack" onSubmit={(e) => { e.preventDefault(); if (text.trim()) { onRevise(text.trim()); setOpen(false); setText(""); } }}>
-          <TextField label="What should change?" placeholder="e.g. say I'll send it tonight" value={text}
-            maxLength={300} autoFocus onChange={(e) => setText(e.target.value)} />
+          <SpeakField label="What should change?" placeholder="e.g. say I'll send it tonight" value={text} maxLength={300} onChange={setText} />
           <Button type="submit" variant="primary" disabled={!text.trim()}>Redraft</Button>
         </form>
       </Sheet>

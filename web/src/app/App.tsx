@@ -2,6 +2,13 @@ import { useEffect, useState } from "react";
 import { DesignPage } from "../design/DesignPage";
 import { Icon, type IconName } from "../design/components";
 import { useTheme } from "../design/theme";
+import { Activity } from "../features/activity/Activity";
+import { Backup } from "../features/backup/Backup";
+import { Food } from "../features/food/Food";
+import { People } from "../features/people/People";
+import { Rules } from "../features/rules/Rules";
+import { Search } from "../features/search/Search";
+import { Talk } from "../features/talk/Talk";
 import { Approvals } from "../features/approvals/Approvals";
 import { Google } from "../features/google/Google";
 import { Home } from "../features/home/Home";
@@ -13,7 +20,7 @@ import { Study } from "../features/study/Study";
 import { Telegram } from "../features/telegram/Telegram";
 import { Tasks } from "../features/tasks/Tasks";
 import { api, NEEDS_PAIRING } from "./api";
-import { TABS, useRoute, type Route } from "./router";
+import { PARENT, TABS, useRoute, type Route } from "./router";
 
 const TAB_INFO: Record<(typeof TABS)[number], { label: string; icon: IconName }> = {
   home: { label: "Home", icon: "home" },
@@ -59,7 +66,7 @@ function Shell({ route, go }: { route: Exclude<Route, "design">; go: (r: Route) 
   useEffect(() => { window.scrollTo(0, 0); }, [route]);
 
   if (needsPairing) return <Pair onPaired={() => setNeedsPairing(false)} />;
-  const tab = route === "setup" || route === "phone" || route === "google" || route === "telegram" ? "settings" : route;
+  const tab = route in PARENT ? PARENT[route as keyof typeof PARENT] : route;
   return (
     <div className="app">
       <div className="outfield-band" aria-hidden="true" />
@@ -70,6 +77,13 @@ function Shell({ route, go }: { route: Exclude<Route, "design">; go: (r: Route) 
         {route === "tasks" && <Tasks />}
         {route === "settings" && <Settings theme={theme} setTheme={setTheme} go={go} />}
         {route === "telegram" && <Telegram back={() => go("settings")} />}
+        {route === "food" && <Food />}
+        {route === "people" && <People />}
+        {route === "activity" && <Activity />}
+        {route === "rules" && <Rules />}
+        {route === "backup" && <Backup />}
+        {route === "search" && <Search />}
+        {(route === "talk" || route === "replies") && <Talk key={route} undoSeconds={undoSeconds} startWithReplies={route === "replies"} />}
         {route === "google" && <Google back={() => go("settings")} />}
         {route === "phone" && <Phone back={() => go("settings")} />}
         {route === "setup" && <Setup back={() => go("settings")} />}

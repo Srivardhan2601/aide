@@ -25,8 +25,8 @@ export function Notifications({ onNote }: { onNote: (text: string) => void }) {
       <h3>Notifications on this device</h3>
       {state && WHY[state] ? <p className="muted small top-gap-sm">{WHY[state]}</p> : state && (
         <>
-          <Switch checked={state === "on"} disabled={busy} label="Tell me when a reply needs me"
-            hint="Works with Aide closed. Shows who it's for, never the message. Quiet mode lets only urgent ones through."
+          <Switch checked={state === "on"} disabled={busy} label="Notify me on this device"
+            hint="Replies that need you (who it's for, never the message), a morning summary, and tasks an hour before. Works with Aide closed. Quiet mode lets only urgent ones and exams through."
             onChange={(v) => run(async () => setState(await (v ? turnPushOn() : turnPushOff())))} />
           {state === "on" && (
             <Button size="sm" disabled={busy} onClick={() => run(async () => { await api.pushTest(); onNote("Test sent."); })}>

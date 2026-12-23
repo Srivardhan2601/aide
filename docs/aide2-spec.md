@@ -146,7 +146,7 @@ replace it.
 | 4. Google Calendar (built ✔; connect a real account next) | Read schedule, real availability, approved calendar adds |
 | 5. Telegram (built ✔; connect a real account next) | Real chats through the shared channel interface |
 | 6. Study help (built ✔; try with real notes next) | Notes, quiz mode (typed + voice), weak-topic tracking |
-| 7. Carry the rest | Food, people notes, search, backup, talk mode |
+| 7. Carry the rest ✔ | Food, people notes, search, backup, talk mode, and what this list had missed: remind me later, quiet mode, activity and weekly recap, editing rules, learned replies, morning summary and due-soon alerts. **Aide 1 can retire once Gmail works in Aide 2** |
 
 ## 9. Decisions (Sri, 2026-12-22)
 
