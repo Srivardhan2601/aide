@@ -9,6 +9,7 @@ import { Pair } from "../features/phone/Pair";
 import { Phone } from "../features/phone/Phone";
 import { Settings } from "../features/settings/Settings";
 import { Setup } from "../features/setup/Setup";
+import { Study } from "../features/study/Study";
 import { Telegram } from "../features/telegram/Telegram";
 import { Tasks } from "../features/tasks/Tasks";
 import { api, NEEDS_PAIRING } from "./api";
@@ -17,6 +18,7 @@ import { TABS, useRoute, type Route } from "./router";
 const TAB_INFO: Record<(typeof TABS)[number], { label: string; icon: IconName }> = {
   home: { label: "Home", icon: "home" },
   approvals: { label: "Approvals", icon: "send" },
+  study: { label: "Study", icon: "book" },
   tasks: { label: "Tasks", icon: "list" },
   settings: { label: "Settings", icon: "gear" },
 };
@@ -64,6 +66,7 @@ function Shell({ route, go }: { route: Exclude<Route, "design">; go: (r: Route) 
       <main className="app-main">
         {route === "home" && <Home go={go} />}
         {route === "approvals" && <Approvals undoSeconds={undoSeconds} />}
+        {route === "study" && <Study />}
         {route === "tasks" && <Tasks />}
         {route === "settings" && <Settings theme={theme} setTheme={setTheme} go={go} />}
         {route === "telegram" && <Telegram back={() => go("settings")} />}

@@ -4,7 +4,7 @@ import { Badge, BallSpinner, Button, Card, EmptyState, ListRow, Overs, Scoreboar
 import { dueLabel, fmtMinutes } from "../../app/format";
 
 /** Home: the day's scoreboard, what needs you, and what's due. */
-export function Home({ go }: { go: (r: "approvals" | "tasks" | "setup") => void }) {
+export function Home({ go }: { go: (r: "approvals" | "tasks" | "setup" | "study") => void }) {
   const brief = useLoad(api.brief, true);
   const stats = useLoad(api.stats, true);
   if (brief.error) return <LoadError message={brief.error} onRetry={() => { brief.reload(); stats.reload(); }} />;
@@ -50,6 +50,19 @@ export function Home({ go }: { go: (r: "approvals" | "tasks" | "setup") => void 
               ))}
             </div>
           )}
+        </Card>
+      )}
+
+      {(b.exams.length > 0 || b.quizDue > 0) && (
+        <Card>
+          <div className="row-between">
+            <h3>Exams</h3>
+            <Button size="sm" onClick={() => go("study")}>{b.quizDue ? `Quiz: ${b.quizDue} due` : "Study"}</Button>
+          </div>
+          {b.exams.map((e) => (
+            <ListRow key={e.title + e.date} title={e.title} subtitle={dueLabel({ dueDate: e.date, dueTime: e.time })}
+              trailing={<Badge tone={e.days <= 3 ? "ball" : "neutral"}>{e.days === 0 ? "Today" : e.days === 1 ? "1 day" : `${e.days} days`}</Badge>} />
+          ))}
         </Card>
       )}
 

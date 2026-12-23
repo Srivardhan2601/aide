@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from ..channels import google
 from ..config import Settings
 from ..services import Services
-from . import approvals, calendar as calendar_routes, food, people, phone, settings as settings_routes, setup, study, tasks, telegram, voice
+from . import approvals, calendar as calendar_routes, food, people, phone, quiz, settings as settings_routes, setup, study, tasks, telegram, voice
 from .security import LOCAL_ORIGIN, make_guard
 
 log = logging.getLogger("aide")
@@ -78,7 +78,7 @@ def create_app(settings: Settings | None = None, drafter=None, gmail=None, calen
     app.middleware("http")(make_guard(settings.cors_origins, services.devices))
     app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_origin_regex=LOCAL_ORIGIN.pattern,
                        allow_methods=["*"], allow_headers=["*"])
-    for module in (approvals, tasks, study, people, food, voice, settings_routes, setup, phone, calendar_routes, telegram):
+    for module in (approvals, tasks, study, people, food, voice, settings_routes, setup, phone, calendar_routes, telegram, quiz):
         app.include_router(module.router)
 
     # The built React app (web/dist). Unknown paths get index.html so the app's own routes work on reload.

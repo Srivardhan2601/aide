@@ -9,6 +9,7 @@ aide/
   services.py      what Aide does: take in messages, draft, queue, send, quiet mode, study plan
   core/            pure logic, no web code: drafter, safety checks, deadlines, planner, food, voice
   api/             one router per area (approvals, tasks, study, people, food, voice, settings) + security
+  study.py         notes, quizzes and weak topics (core/quiz.py asks Claude, core/recall.py spaces repeats)
   devices.py       paired phones: codes, passes, removal
   channels/google.py    the Google sign-in; channels/calendar.py  busy times, adding events
   channels/telegram.py  your chosen Telegram chats

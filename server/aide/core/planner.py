@@ -15,6 +15,7 @@ from datetime import date, timedelta
 
 REVISION = "Full revision"
 REVISION_MINUTES = 90
+REVIEW, REVIEW_MINUTES = "Go over: ", 30  # a weak topic, once more
 MIN_BLOCK = 30  # don't start a topic in less than this much time
 
 
@@ -23,13 +24,18 @@ def default_topics(name: str, n: int = 4) -> list[str]:
 
 
 def build_plan(subjects: list[dict], today: date, daily_minutes: int,
-               done: set[tuple[int, str, str]], free: dict[date, int] | None = None) -> tuple[list[dict], list[str]]:
+               done: set[tuple[int, str, str]], free: dict[date, int] | None = None,
+               weak: set[tuple[int, str]] = frozenset(), reviews: dict[int, list[str]] | None = None) -> tuple[list[dict], list[str]]:
     """subjects: [{id, name, exam_date: date, topics: [..], minutes_per_topic}]
     done: {(subject_id, topic, kind)} already completed.
     free: minutes free on a day, from the calendar (days not in it aren't limited).
+    weak: {(subject_id, topic)} you keep getting wrong in quizzes: these get half as much time again.
+    reviews: weak topics you've already studied, to go over once more first, per subject.
     Returns (sessions, warnings). Sessions: {subject_id, subject, topic, kind, day: date, minutes}."""
     active = [s for s in subjects if s["exam_date"] > today]
-    remaining = {s["id"]: [t for t in (s["topics"] or default_topics(s["name"])) if (s["id"], t, "study") not in done]
+    reviews = reviews or {}
+    remaining = {s["id"]: [(f"{REVIEW}{t}", "revision", REVIEW_MINUTES) for t in reviews.get(s["id"], [])]
+                 + [(t, "study", s["minutes_per_topic"] * 3 // 2 if (s["id"], t) in weak else s["minutes_per_topic"]) for t in (s["topics"] or default_topics(s["name"])) if (s["id"], t, "study") not in done]
                  for s in active}
     sessions: list[dict] = []
     if not active:
@@ -60,15 +66,17 @@ def build_plan(subjects: list[dict], today: date, daily_minutes: int,
 
             def risk(s):
                 days_left = max((s["exam_date"] - day).days - 1, 0) + 0.5  # the day before is for revision
-                load = len(remaining[s["id"]]) * s["minutes_per_topic"] / days_left
+                load = sum(x[2] for x in remaining[s["id"]]) / days_left
                 return (load, s["id"] != last_pick, -s["exam_date"].toordinal())  # vary subjects on ties
 
             s = max(cands, key=risk)
-            m = min(s["minutes_per_topic"], cap)
-            if m < min(MIN_BLOCK, s["minutes_per_topic"]):
+            topic, kind, want = remaining[s["id"]][0]
+            m = min(want, cap)
+            if m < min(MIN_BLOCK, want):
                 break
-            sessions.append({"subject_id": s["id"], "subject": s["name"], "topic": remaining[s["id"]].pop(0),
-                             "kind": "study", "day": day, "minutes": m})
+            remaining[s["id"]].pop(0)
+            sessions.append({"subject_id": s["id"], "subject": s["name"], "topic": topic,
+                             "kind": kind, "day": day, "minutes": m})
             cap -= m
             quota[s["id"]] -= 1
             last_pick = s["id"]
@@ -76,7 +84,7 @@ def build_plan(subjects: list[dict], today: date, daily_minutes: int,
 
     warnings = []
     for s in active:
-        left = remaining[s["id"]]
+        left = [x[0] for x in remaining[s["id"]]]
         if left:
             warnings.append(f"{len(left)} {s['name']} topic{'s' if len(left) != 1 else ''} don't fit before the exam "
                             f"({', '.join(left[:3])}{'…' if len(left) > 3 else ''}). Add study time per day, or trim topics.")

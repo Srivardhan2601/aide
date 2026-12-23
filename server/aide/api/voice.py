@@ -28,17 +28,6 @@ def spoken_due(d: dict, today: date) -> str:
     return voice.when_words(date.fromisoformat(d["dueDate"]), today) + voice.time_words(d["dueTime"])
 
 
-def upcoming_exams(s: Services, today: date) -> list[dict]:
-    """Exams from Tasks and from the study plan (one entry per exam)."""
-    out = [{"title": d["title"], "day": date.fromisoformat(d["dueDate"]), "time": d["dueTime"]}
-           for d in map(deadline_json, s.db.list_deadlines()) if d["kind"] == "exam" and d["dueDate"] >= today.isoformat()]
-    seen = {(e["day"], voice.norm(e["title"])) for e in out}
-    for x in s.subjects():
-        if x["exam_date"] >= today and not any(day == x["exam_date"] and voice.norm(x["name"]) in t for day, t in seen):
-            out.append({"title": f"{x['name']} exam", "day": x["exam_date"], "time": None})
-    return sorted(out, key=lambda e: (e["day"], e["time"] or "99:99"))
-
-
 def talk_answer(s: Services, text: str) -> dict:  # noqa: C901 - one branch per intent, kept flat on purpose
     intent = voice.talk_intent(text)
     today = datetime.now().date()
@@ -91,7 +80,7 @@ def talk_answer(s: Services, text: str) -> dict:  # noqa: C901 - one branch per 
         listed = f"{', '.join(parts)}, and {len(left) - 4} more" if len(left) > 4 else voice.join_words(parts)
         return out(f"Today you have {total} of study: {listed}. Start with {parts[0]}.", view="study")
     if intent == "exam":
-        exams = upcoming_exams(s, today)
+        exams = s.exams()
         if not exams:
             return out("I don't see any upcoming exams. Add them in Study or Tasks.")
         words = {w for w in voice.norm(text).split() if len(w) > 1 and w not in STOPWORDS}

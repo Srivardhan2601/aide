@@ -20,7 +20,7 @@ router = APIRouter(prefix="/api")
 
 BACKUP_VERSION = 1
 BACKUP_TABLES = ["messages", "approvals", "sent", "daily_stats", "learned_examples", "food_orders", "deadlines",
-                 "gmail_links", "kv", "study_subjects", "study_sessions", "people", "telegram_links"]
+                 "gmail_links", "kv", "study_subjects", "study_sessions", "people", "telegram_links", "study_notes", "quiz_questions", "quiz_answers"]
 PRIVATE_KV = {"pair_pin", "devices", "phone_host", "push_keys", "push_subs", "telegram_chats"}  # never leave this computer
 CONFIG_FILES = ["style_profile.json", "rules.json", "food_profile.json"]
 

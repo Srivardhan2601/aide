@@ -181,6 +181,9 @@ def build_brief(s: Services) -> dict:
         "urgent": [s.aj(r) for r in urgent][:3],
         "overdue": overdue, "today": due_today, "tomorrow": due_tomorrow, "thisWeek": this_week,
         "study": study,
+        "exams": [{"title": e["title"], "date": e["day"].isoformat(), "time": e["time"], "days": (e["day"] - today).days}
+                  for e in s.exams()][:4],
+        "quizDue": s.study.due_count(),
         "calendar": s.calendar_today(), "problems": s.problems(),
         "foodOpen": food_open,
         "handledYesterday": db.handled_by_day().get((today - timedelta(days=1)).isoformat(), 0),

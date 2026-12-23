@@ -1,3 +1,4 @@
+import { StrictMode } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Approval } from "../app/api";
@@ -6,6 +7,7 @@ import { Approvals } from "../features/approvals/Approvals";
 import { Google } from "../features/google/Google";
 import { Pair } from "../features/phone/Pair";
 import { Phone } from "../features/phone/Phone";
+import { Quiz } from "../features/study/Quiz";
 import { Telegram } from "../features/telegram/Telegram";
 import { Setup } from "../features/setup/Setup";
 import { Tasks } from "../features/tasks/Tasks";
@@ -172,6 +174,59 @@ describe("Google", () => {
     routes = { "GET /google": () => status({ client: true, problem: "You cancelled on Google's page." }) };
     render(<Google back={() => {}} />);
     expect((await screen.findByRole("alert")).textContent).toContain("cancelled");
+  });
+});
+
+describe("Quiz", () => {
+  const subject = { id: 1, name: "OS" };
+  const mark = { id: 9, score: "wrong", feedback: "You mixed up pages and frames.", answer: "The page isn't in memory.", quote: "A page fault happens when" };
+  const go = (over = {}) => {
+    routes = {
+      "POST /study/quiz/start": () => ({ questions: [{ id: 5, topic: "Paging", question: "What is a page fault?" }], note: null }),
+      "POST /study/quiz/answer": () => mark,
+      "PATCH /study/quiz/answers/9": () => undefined,
+      ...over,
+    };
+    return render(<StrictMode><Quiz subject={subject} onDone={() => {}} /></StrictMode>);
+  };
+
+  it("asks for one quiz only, even when React runs effects twice", async () => {
+    go();
+    await screen.findByText("What is a page fault?");
+    expect(calls.filter((c) => c.path.endsWith("/start"))).toHaveLength(1);
+  });
+
+  it("shows the answer only after you try, and lets you overrule the mark", async () => {
+    go();
+    fireEvent.change(await screen.findByLabelText("Your answer"), { target: { value: "missing frame" } });
+    expect(screen.queryByText("The page isn't in memory.")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Check" }));
+    await screen.findByText("The page isn't in memory.");
+    fireEvent.click(screen.getByRole("radio", { name: "Right" }));
+    await waitFor(() => expect(calls.at(-1)).toMatchObject({ method: "PATCH", body: { score: "right" } }));
+    fireEvent.click(screen.getByRole("button", { name: "Finish" }));
+    await screen.findByText("1 right out of 1");
+  });
+
+  it("keeps your answer when marking fails", async () => {
+    go({ "POST /study/quiz/answer": undefined });
+    const box = await screen.findByLabelText("Your answer") as HTMLTextAreaElement;
+    fireEvent.change(box, { target: { value: "my long answer" } });
+    fireEvent.click(screen.getByRole("button", { name: "Check" }));
+    await screen.findByRole("alert");
+    expect((screen.getByLabelText("Your answer") as HTMLTextAreaElement).value).toBe("my long answer");
+  });
+
+  it("speaking adds to what you typed", async () => {
+    let rec!: { onresult: (e: unknown) => void; onend: () => void };
+    vi.stubGlobal("SpeechRecognition", class { constructor() { rec = this as never; } start() {} stop() { rec.onend(); } abort() {} });
+    go();
+    const box = await screen.findByLabelText("Your answer") as HTMLTextAreaElement;
+    fireEvent.change(box, { target: { value: "It is" } });
+    fireEvent.click(screen.getByRole("button", { name: "Speak" }));
+    act(() => rec.onresult({ results: [[{ transcript: "a missing" }]] }));
+    act(() => rec.onresult({ results: [[{ transcript: "a missing page" }]] }));
+    expect(box.value).toBe("It is a missing page");
   });
 });
 

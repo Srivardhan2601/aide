@@ -17,7 +17,7 @@ export type StudyItem = { minutes: number; done: boolean; subject?: string; at?:
 export type Brief = {
   date: string; headline: string; pending: number; snoozed: number; urgent: Approval[];
   overdue: Deadline[]; today: Deadline[]; tomorrow: Deadline[]; thisWeek: Deadline[];
-  study: StudyItem[]; foodOpen: number; handledYesterday: number;
+  study: StudyItem[]; exams: { title: string; date: string; time: string | null; days: number }[]; quizDue: number; foodOpen: number; handledYesterday: number;
   calendar: { title: string; allDay: boolean; start: string; end: string }[]; problems: { title: string; text: string; where: string }[];
   quiet: { active: boolean; until: string | null; allow: string[] };
 };
@@ -32,6 +32,19 @@ export type PhoneAccess = {
   state: "missing" | "signed_out" | "off" | "on" | "error"; host: string | null; detail: string; url: string | null;
   devices: { id: string; name: string; created: string }[]; problem?: string; problemUrl?: string | null;
 };
+export type Score = "right" | "partly" | "wrong";
+export type StudySession = { id: number; subject: string; topic: string; kind: string; day: string; minutes: number; done: boolean; at?: string | null };
+export type StudySubject = {
+  id: number; name: string; examDate: string; topics: string[]; minutesPerTopic: number; quizDue: number;
+  notes: { id: number; title: string; chars: number }[];
+  levels: { topic: string; score: number | null; level: "new" | "weak" | "ok" | "strong"; answers: number }[];
+};
+export type Study = {
+  settings: { dailyMinutes: number }; subjects: StudySubject[]; today: StudySession[]; warnings: string[];
+  suggestions: { title: string; dueDate: string }[]; quizReady: boolean;
+};
+export type QuizQuestion = { id: number; topic: string; question: string };
+export type QuizMark = { id: number; score: Score; feedback: string; answer: string; quote: string };
 export type TelegramStatus = { app: boolean; connected: boolean; step: "starting" | "qr" | "password" | null; problem: string | null };
 export type TelegramChat = { id: string; name: string; on: boolean };
 export type GoogleStatus = { client: boolean; waiting: boolean; gmail: boolean; calendar: boolean; problem: string | null };
@@ -105,6 +118,21 @@ export const api = {
   phoneOff: () => call<PhoneAccess>("POST", "/phone/off"),
   phoneCode: () => call<{ pin: string; expires: string }>("POST", "/phone/code"),
   removePhone: (id: string) => call<void>("DELETE", `/phone/devices/${id}`),
+  study: () => call<Study>("GET", "/study"),
+  studyAdd: (s: { name: string; examDate: string; topics: string[] }) => call<Study>("POST", "/study/subjects", s),
+  studyEdit: (id: number, s: { examDate?: string; topics?: string[] }) => call<Study>("PATCH", `/study/subjects/${id}`, s),
+  studyRemove: (id: number) => call<Study>("DELETE", `/study/subjects/${id}`),
+  studyMinutes: (dailyMinutes: number) => call<Study>("PUT", "/study/settings", { dailyMinutes }),
+  studyTick: (id: number, done: boolean) => call<Study>("PATCH", `/study/sessions/${id}`, { done }),
+  studyNote: (id: number, title: string, text: string) => call<Study>("POST", `/study/subjects/${id}/notes`, { title, text }),
+  studyPdf: (id: number, file: File, scan: boolean) =>
+    call<Study | { scanned: true; pages: number }>("POST", `/study/subjects/${id}/notes/pdf?title=${encodeURIComponent(file.name.slice(0, 200))}&scan=${scan}`, file),
+  studyRemoveNote: (id: number) => call<Study>("DELETE", `/study/notes/${id}`),
+  studyFindTopics: (id: number) => call<{ topics: string[] }>("POST", `/study/subjects/${id}/find-topics`),
+  quizStart: (subjectId: number, topic?: string) => call<{ questions: QuizQuestion[]; note: string | null }>("POST", "/study/quiz/start", { subjectId, topic: topic ?? null }),
+  quizAnswer: (questionId: number, answer: string) => call<QuizMark>("POST", "/study/quiz/answer", { questionId, answer }),
+  quizRescore: (id: number, score: Score) => call<void>("PATCH", `/study/quiz/answers/${id}`, { score }),
+  quizDrop: (id: number) => call<void>("DELETE", `/study/quiz/questions/${id}`),
   telegram: () => call<TelegramStatus>("GET", "/telegram"),
   telegramApp: (apiId: string, apiHash: string) => call<TelegramStatus>("POST", "/telegram/app", { apiId, apiHash }),
   telegramConnect: () => call<TelegramStatus>("POST", "/telegram/connect"),

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-export const TABS = ["home", "approvals", "tasks", "settings"] as const;
+export const TABS = ["home", "approvals", "study", "tasks", "settings"] as const;
 export type Route = (typeof TABS)[number] | "setup" | "phone" | "google" | "telegram" | "design";
 const ROUTES: readonly string[] = [...TABS, "setup", "phone", "google", "telegram", "design"];
 

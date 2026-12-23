@@ -95,6 +95,8 @@ Decisions:
 - **Quiz mode** (typed or by voice): Claude asks questions from your notes, checks answers, explains misses.
 - Weak topics get scored; the planner gives them more time and quizzes them again (spaced repetition).
 - Exam countdown on Home uses calendar + plan together.
+- Each question keeps the exact line of the notes behind its answer; one that isn't really in the notes is
+  dropped. You can overrule any mark. PDFs are read on the laptop; Claude reads scans only if you agree.
 
 ## 5. Design system
 
@@ -143,7 +145,7 @@ replace it.
 | 3. Phone anywhere ✔ | Tailscale setup, device passes for every device, PWA |
 | 4. Google Calendar (built ✔; connect a real account next) | Read schedule, real availability, approved calendar adds |
 | 5. Telegram (built ✔; connect a real account next) | Real chats through the shared channel interface |
-| 6. Study help | Notes, quiz mode (typed + voice), weak-topic tracking |
+| 6. Study help (built ✔; try with real notes next) | Notes, quiz mode (typed + voice), weak-topic tracking |
 | 7. Carry the rest | Food, people notes, search, backup, talk mode |
 
 ## 9. Decisions (Sri, 2026-12-22)

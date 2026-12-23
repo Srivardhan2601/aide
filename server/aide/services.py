@@ -24,10 +24,12 @@ from .core.drafter import get_drafter
 from .db.store import DB, iso, parse_iso, utcnow
 from .devices import Devices
 from .push import Push
+from .study import StudyHelp
 
 log = logging.getLogger("aide")
 
 URGENT = re.compile(r"\b(urgent|asap|emergency|immediately|right now|hospital|accident|call me)\b", re.I)
+EXAM = re.compile(r"\b(exam|viva|quiz|midterm|mid-?sem|end-?sem|finals?|practicals?)s?\b", re.I)
 AUTOSEND_DEFAULTS = {"enabled": False, "daily_cap": 10}
 FOOD_DEFAULTS = {"area": "", "diet": "no preference", "spice": "medium", "budget_cap": 500,
                  "preferred_app": "swiggy", "favorites": [], "avoid": [], "notes": ""}
@@ -104,6 +106,7 @@ class Services:
         self.gmail = gmail
         self.calendar = calendar
         self.calendar_lock = threading.Lock()  # one "add to calendar" at a time
+        self.study = StudyHelp(self)
         self.telegram = tg.Telegram(self.db)
         self.google = google.SignIn(self.connect_google)
         self.telegram_problem: str | None = None
@@ -384,10 +387,10 @@ class Services:
         """Rebuild every future session. Done sessions stay; missed ones are rescheduled from today."""
         db, today = self.db, datetime.now().date()
         with db.lock:
-            done_rows = db.conn.execute("SELECT subject_id, topic, kind FROM study_sessions WHERE done = 1").fetchall()
+            done_rows = db.conn.execute("SELECT subject_id, topic, kind, day FROM study_sessions WHERE done = 1").fetchall()
             done = {(r["subject_id"], r["topic"], r["kind"]) for r in done_rows}
             sessions, warnings = planner.build_plan(self.subjects(), today, self.study_settings()["daily_minutes"], done,
-                                                    self.free_by_day())
+                                                    self.free_by_day(), self.study.weak(), self.study.reviews(done_rows))
             db.conn.execute("DELETE FROM study_sessions WHERE done = 0")
             db.conn.executemany(
                 "INSERT INTO study_sessions (subject_id, subject, topic, kind, day, minutes) VALUES (?, ?, ?, ?, ?, ?)",
@@ -395,6 +398,25 @@ class Services:
             db.conn.commit()
         db.set_setting("study_warnings", warnings)
         return warnings
+
+    def exams(self) -> list[dict]:
+        """Upcoming exams from Tasks, the study plan and your calendar, one entry per exam, soonest first."""
+        today, out = datetime.now().date(), []
+
+        def add(title: str, day: date, at: str | None) -> None:
+            words = set(norm(title).split()) - {"exam", "test", "final", "the"}
+            if day >= today and not any(day == e["day"] and (words & e["words"] or not words) for e in out):
+                out.append({"title": title, "day": day, "time": at, "words": words})
+        for d in self.db.list_deadlines():
+            if d["kind"] == "exam":
+                add(d["title"], date.fromisoformat(d["due_date"]), d["due_time"])
+        for x in self.subjects():
+            add(f"{x['name']} exam", x["exam_date"], None)
+        if self.calendar and self.calendar.busy() is not None:
+            for e in self.calendar.events:
+                if EXAM.search(e["title"]):
+                    add(e["title"], e["start"].date(), None if e["allDay"] else e["start"].strftime("%H:%M"))
+        return sorted(({k: e[k] for k in ("title", "day", "time")} for e in out), key=lambda e: (e["day"], e["time"] or "99:99"))
 
     @staticmethod
     def session_json(r) -> dict:

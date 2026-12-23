@@ -11,6 +11,7 @@ dependencies = [
     "google-api-python-client>=2.100",
     "google-auth-oauthlib>=1.2",
     "telethon>=1.43,<2",  # Telegram, through its official API
+    "pypdf>=5.0",        # reads notes from PDFs, on this computer
     "segno>=1.6",        # QR code for opening Aide on your phone
     "pywebpush>=2.0",    # phone notifications
 ]

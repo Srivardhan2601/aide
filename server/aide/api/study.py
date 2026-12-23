@@ -54,9 +54,13 @@ def study_json(s: Services) -> dict:
     with s.db.lock:
         rows = s.db.conn.execute("SELECT * FROM study_sessions WHERE day >= ? OR done = 1 ORDER BY day, kind DESC, id",
                                  (today.isoformat(),)).fetchall()
+    levels = s.study.levels()
     return {"settings": {"dailyMinutes": s.study_settings()["daily_minutes"]},
             "subjects": [{"id": x["id"], "name": x["name"], "examDate": x["exam_date"].isoformat(), "topics": x["topics"],
-                          "minutesPerTopic": x["minutes_per_topic"]} for x in subs],
+                          "minutesPerTopic": x["minutes_per_topic"], "quizDue": s.study.due_count(x["id"]),
+                          "notes": s.study.notes(x["id"]),
+                          "levels": [{"topic": t, **v} for (sid, t), v in levels.items() if sid == x["id"]]} for x in subs],
+            "quizReady": s.drafter.kind == "claude",
             "sessions": [s.session_json(r) for r in rows],
             "today": s.study_today(),
             "warnings": s.db.get_setting("study_warnings", []) or [],
@@ -105,7 +109,7 @@ def edit_subject(subject_id: int, body: SubjectPatch, s: Svc):
 @router.delete("/subjects/{subject_id}")
 def delete_subject(subject_id: int, s: Svc):
     with s.db.lock:
-        s.db.conn.execute("DELETE FROM study_sessions WHERE subject_id = ?", (subject_id,))
+        s.db.conn.execute("DELETE FROM study_sessions WHERE subject_id = ?", (subject_id,))  # notes and quizzes go with it too
         cur = s.db.conn.execute("DELETE FROM study_subjects WHERE id = ?", (subject_id,))
         s.db.conn.commit()
     if not cur.rowcount:
