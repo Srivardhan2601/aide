@@ -134,7 +134,7 @@ replace it.
 |---|---|
 | 0. Foundation ✔ | New folders, server modules, trust core + its tests ported, database migrations, one check command |
 | 1. Design system (cricket theme, awaiting approval) | Tokens, components, design page (Sri approves the look) |
-| 2. Core app (server ✔, data import ✔, screens ✔, Setup screen ✔, install.cmd ✔ run on Windows; live Gmail test next) | Home, Approvals, Tasks, Settings, Setup screen on the new stack, Gmail working, **your Aide 1 data imported**, `install.cmd`. **Aide 2 replaces Aide 1 here** |
+| 2. Core app (server ✔, data import ✔, screens ✔, Setup screen ✔, install.cmd written, first Windows run under way; live Gmail test next) | Home, Approvals, Tasks, Settings, Setup screen on the new stack, Gmail working, **your Aide 1 data imported**, `install.cmd`. **Aide 2 replaces Aide 1 here** |
 | 3. Phone anywhere (built ✔; test on a real phone next) | Tailscale setup, device passes for every device, PWA |
 | 4. Google Calendar | Read schedule, real availability, approved calendar adds |
 | 5. Telegram | Real chats through the shared channel interface |
