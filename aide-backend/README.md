@@ -24,7 +24,7 @@ pip install -r requirements.txt
 
 # Optional: real AI drafts. Without a key, a template "mock" drafter is used.
 $env:ANTHROPIC_API_KEY = "<your key>"        # this terminal session only; never put it in a file
-# $env:AIDE_MODEL = "claude-sonnet-5-5"      # cheaper; default is claude-opus-5-5
+# $env:AIDE_MODEL = "claude-sonnet-5-5"      # cheaper; default is claude-opus-5-6
 
 uvicorn app.main:app --port 8000
 ```
@@ -45,7 +45,7 @@ Tests (no API key needed): `python -m pytest`
 | Variable | Default | What it does |
 |---|---|---|
 | `ANTHROPIC_API_KEY` | not set: mock drafter | Claude API key. Read only from the environment |
-| `AIDE_MODEL` | `claude-opus-5-5` | Model used for drafts (`claude-sonnet-5-5` costs about half) |
+| `AIDE_MODEL` | `claude-opus-5-6` | Model used for drafts (`claude-sonnet-5-5` costs about half) |
 | `AIDE_FALLBACKS` | `default` | Server-side refusal fallback (`off` to disable) |
 | `AIDE_GMAIL` | `off` | `on` to read your inbox and send approved replies via Gmail |
 | `AIDE_GMAIL_POLL_SECONDS` | `60` | How often to check Gmail |

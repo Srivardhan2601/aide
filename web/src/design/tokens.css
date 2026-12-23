@@ -1,0 +1,144 @@
+/* Aide design tokens: the only place colours, type, spacing, radius and motion are defined.
+   Components use these variables and never raw values.
+   Light = "Test match day" (cream whites, sunlit grass, red ball).
+   Dark  = "Day-night under floodlights" (black sky, floodlit grass, pink ball). */
+
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* Surfaces */
+  --bg: #f7f3e6;            /* cream cricket whites */
+  --surface: #fffefa;
+  --surface-2: #efe7d3;
+  --border: #ddd1b5;
+  --border-strong: #b8a57c;
+
+  /* Text */
+  --text: #1e211c;
+  --text-2: #474b42;
+  --muted: #5f6358;
+
+  /* Brand */
+  --outfield: #3f6f28;      /* primary: mown outfield in daylight */
+  --on-outfield: #ffffff;
+  --outfield-soft: #e0ebd3;
+  --ball: #9b1b1e;          /* red leather ball */
+  --on-ball: #ffffff;
+  --ball-soft: #f4dbd8;
+  --willow: #76531c;        /* bat willow, darkened for text */
+  --willow-soft: #f3e4c6;
+
+  /* Materials: the real things, for drawings only (never behind text) */
+  --pitch: #c8ad7c;         /* rolled clay strip */
+  --crease: #ffffff;
+  --bat: #dfbd86;           /* willow and stump wood */
+  --stump: #5e3f12;         /* stumps in shadow, seen against the clay */
+  --seam: #f4ecd8;          /* stitching: cream on the red ball */
+
+  /* Status */
+  --success: #3a6825;
+  --success-soft: #e0ebd3;
+  --warn: #855b00;
+  --warn-soft: #f7e7c2;
+  --danger: var(--ball);
+  --danger-soft: var(--ball-soft);
+
+  /* Scoreboard */
+  --board: #1b1e1c;         /* painted black scoreboard */
+  --board-text: #f7f5ee;
+  --board-lit: #ffd23f;     /* yellow numerals */
+
+  /* Outfield stripes (mown grass) */
+  --stripe-a: #557f32;
+  --stripe-b: #47732b;
+  --on-stripe: #ffffff;
+
+  --shadow: 0 1px 2px rgb(30 33 28 / 0.06), 0 6px 18px rgb(30 33 28 / 0.08);
+  --focus: 0 0 0 3px rgb(63 111 40 / 0.4);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #0d100f;            /* night sky behind the lights */
+  --surface: #171b18;
+  --surface-2: #212722;
+  --border: #323a33;
+  --border-strong: #56604f;
+
+  --text: #f2f1ea;
+  --text-2: #c6c9bf;
+  --muted: #9ba095;
+
+  --outfield: #86bd55;      /* outfield under floodlights */
+  --on-outfield: #0d1408;
+  --outfield-soft: #24371a;
+  --ball: #ff5c86;          /* pink day-night ball */
+  --on-ball: #1d060d;
+  --ball-soft: #3d1522;
+  --willow: #e3c28d;
+  --willow-soft: #33291a;
+
+  /* Materials: the real things, for drawings only (never behind text) */
+  --pitch: #b89c6c;         /* rolled clay strip */
+  --crease: #ffffff;
+  --bat: #dfbd86;           /* willow and stump wood */
+  --stump: #5e3f12;         /* stumps in shadow, seen against the clay */
+  --seam: #16181a;          /* stitching: black on the pink ball */
+
+  --success: #8fc75d;
+  --success-soft: #24371a;
+  --warn: #f0c260;
+  --warn-soft: #352a10;
+  --danger: var(--ball);
+  --danger-soft: var(--ball-soft);
+
+  --board: #050605;
+  --board-text: #f7f5ee;
+  --board-lit: #ffd23f;
+
+  --stripe-a: #345d23;
+  --stripe-b: #2b501d;
+  --on-stripe: #ffffff;
+
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.35);
+  --focus: 0 0 0 3px rgb(134 189 85 / 0.5);
+}
+
+:root {
+  /* Type: almanac serif for headings, clean sans for reading, scoreboard numerals for stats */
+  --font-display: "Fraunces Variable", Georgia, serif;
+  --font-body: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-score: "Barlow Condensed", "Arial Narrow", sans-serif;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+  --text-3xl: 2.25rem;
+
+  /* Spacing: 4px steps */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-pill: 999px;
+
+  --tap: 44px;              /* minimum touch target */
+  --ease: 160ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --ease: 0ms linear; }
+}

@@ -108,6 +108,11 @@ def test_activity_lists_sent_and_skipped(client):
 
 
 def test_profile_read_and_update(client, temp_config):
+    f = temp_config / "style_profile.json"  # start from "please confirm", whatever your real profile says
+    prof = json.loads(f.read_text(encoding="utf-8"))
+    for k in ("form_of_address", "availability"):
+        prof[k]["confirm"] = True
+    f.write_text(json.dumps(prof), encoding="utf-8")
     p = client.get("/api/profile").json()
     assert p["name"] == "Sri Vardhan" and set(p["needsConfirming"]) == {"form_of_address", "availability"}
     r = client.patch("/api/profile", json={"formOfAddress": "Sri", "availability": "after 6 PM on weekdays"})

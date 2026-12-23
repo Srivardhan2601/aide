@@ -34,3 +34,12 @@ aide-backup-*.json
 # Phone HTTPS certificates and keys (made on this computer)
 aide-backend/certs/
 *.key
+
+# Aide 2
+node_modules/
+web/dist/
+*.egg-info/
+server/data/
+
+web/test-results/
+web/playwright-report/

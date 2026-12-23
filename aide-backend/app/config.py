@@ -11,7 +11,7 @@ CONFIG_DIR = BACKEND_DIR / "config"
 DEFAULT_UI_DIR = BACKEND_DIR.parent / "aide-ui"
 DEFAULT_DB = BACKEND_DIR / "aide.db"
 
-DEFAULT_MODEL = "claude-opus-5-5"  # set AIDE_MODEL=claude-sonnet-5-5 for roughly half the cost
+DEFAULT_MODEL = "claude-opus-5-6"  # set AIDE_MODEL=claude-sonnet-5-5 for roughly half the cost
 
 # Channels the UI knows about (aide-ui/mock-data.js `channels`).
 CHANNELS = ("gmail", "outlook", "whatsapp", "instagram", "x", "telegram", "slack", "linkedin", "calendar")
