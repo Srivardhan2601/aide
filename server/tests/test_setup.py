@@ -24,7 +24,7 @@ def test_missing_pieces_say_what_to_do(client):
 def test_later_phases_are_not_counted_as_missing(client):
     body = client.get("/api/setup").json()
     later = [c for c in body["checks"] if c["status"] == "later"]
-    assert {c["id"] for c in later} == {"calendar", "telegram"}
+    assert {c["id"] for c in later} == {"telegram"}
     assert body["needed"] == len(body["checks"]) - len(later)
 
 
@@ -34,16 +34,3 @@ def test_data_check_sees_imported_replies(client):
     body = client.get("/api/setup").json()
     assert by_id(body)["data"]["status"] == "ok"
     assert body["ready"] >= 1
-
-
-def test_gmail_steps_are_for_aide2(client):
-    steps = " ".join(by_id(client.get("/api/setup").json())["gmail"]["steps"])
-    assert "aide.gmail_signin" in steps and "start-with-gmail" not in steps
-
-
-def test_a_broken_gmail_sign_in_does_not_stop_aide(tmp_path, monkeypatch):
-    from aide.channels import gmail
-    token = tmp_path / "token.json"
-    token.write_text("{}", encoding="utf-8")
-    monkeypatch.setattr(gmail, "TOKEN_FILE", token)
-    assert gmail.connect() is None

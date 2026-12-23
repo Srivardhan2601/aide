@@ -6,7 +6,7 @@ import type { ThemeChoice } from "../../design/theme";
 import { Notifications } from "../phone/Notifications";
 
 export function Settings({ theme, setTheme, go }: {
-  theme: ThemeChoice; setTheme: (t: ThemeChoice) => void; go: (r: "setup" | "phone" | "design") => void;
+  theme: ThemeChoice; setTheme: (t: ThemeChoice) => void; go: (r: "setup" | "phone" | "google" | "design") => void;
 }) {
   const health = useLoad(api.health);
   const profile = useLoad(api.profile);
@@ -58,6 +58,15 @@ export function Settings({ theme, setTheme, go }: {
         )}
         {health.error && <p className="field-error">{health.error}</p>}
       </Card>
+
+      {h?.laptop && (
+        <Card>
+          <div className="row-between">
+            <div><h3>Google</h3><p className="muted small">Gmail and Calendar.</p></div>
+            <Button size="sm" onClick={() => go("google")}>Google</Button>
+          </div>
+        </Card>
+      )}
 
       {h?.laptop && (
         <Card>

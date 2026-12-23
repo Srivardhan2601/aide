@@ -28,6 +28,8 @@ h2 { font-size: var(--text-2xl); }
 h3 { font-size: var(--text-lg); }
 p { margin: 0; }
 
+a { color: var(--pitch); }
+
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 

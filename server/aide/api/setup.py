@@ -11,7 +11,6 @@ import os
 
 from fastapi import APIRouter, Request
 
-from ..channels import gmail as gmail_mod
 from .deps import Svc
 from .phone import phone_json
 
@@ -36,18 +35,20 @@ def claude_check(s) -> dict:
                    RESTART])
 
 
-def gmail_check(s) -> dict:
-    if s.gmail is not None:
-        return _check("gmail", "Gmail", "ok", "Connected. New email is checked every "
-                      f"{int(s.settings.gmail_poll_seconds)} seconds.")
-    signed_in = gmail_mod.TOKEN_FILE.is_file()
-    steps = [] if gmail_mod.CREDENTIALS_FILE.is_file() else [
-        "Get credentials.json from Google Cloud (step by step: aide-backend\\GMAIL_SETUP.md) and save it in "
-        f"{gmail_mod.SECRETS_DIR}."]
-    steps += ["Open a terminal in the server folder and run: .venv\\Scripts\\python -m aide.gmail_signin", RESTART]
-    return _check("gmail", "Gmail", "todo",
-                  "Signed in before, but not connected now: the sign-in may have expired, or you were offline "
-                  "when Aide started." if signed_in else "Not signed in. Aide can't read or send email yet.", steps)
+def google_checks(s) -> list[dict]:
+    steps = ["Open Settings, Google on your laptop: it walks you through it."]
+    out = []
+    for id_, title, on, good, off in (
+            ("gmail", "Gmail", s.gmail, "Connected. New email is checked every minute.", "Aide can't read or send email yet."),
+            ("calendar", "Google Calendar", s.calendar, "Connected. Checked every 5 minutes.",
+             "Aide doesn't know when you're busy yet.")):
+        if on is None:
+            out.append(_check(id_, title, "todo", f"Not connected. {off}", steps))
+        elif s.google_problem:
+            out.append(_check(id_, title, "todo", s.google_problem, steps))
+        else:
+            out.append(_check(id_, title, "ok", good))
+    return out
 
 
 def data_check(s) -> dict:
@@ -77,9 +78,8 @@ def phone_check(s, request: Request) -> dict:
 def setup(s: Svc, request: Request):
     checks = [
         claude_check(s),
-        gmail_check(s),
+        *google_checks(s),
         data_check(s),
-        _check("calendar", "Google Calendar", "later", "Comes in phase 4: exams and classes on Home."),
         _check("telegram", "Telegram", "later", "Comes in phase 5: your chats in the same approval queue."),
         phone_check(s, request),
     ]

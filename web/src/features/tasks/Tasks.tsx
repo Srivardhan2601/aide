@@ -3,6 +3,7 @@ import { api, type Deadline } from "../../app/api";
 import { dueLabel } from "../../app/format";
 import { useLoad } from "../../app/useLoad";
 import { Badge, BallSpinner, Button, Card, Checkbox, EmptyState, IconButton, Select, TextField, Toast } from "../../design/components";
+import { AddToCalendar } from "./AddToCalendar";
 import { LoadError } from "../home/Home";
 
 const KINDS = [
@@ -14,6 +15,8 @@ const todayIso = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60
 /** Deadlines and exams: tick them off, add one, or type a quick note ("DBMS exam on friday"). */
 export function Tasks() {
   const q = useLoad(api.deadlines);
+  const calendar = useLoad(api.calendar);
+  const [adding, setAdding] = useState<Deadline | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [quick, setQuick] = useState("");
   const [form, setForm] = useState({ title: "", kind: "assignment", dueDate: todayIso(), dueTime: "" });
@@ -85,6 +88,9 @@ export function Tasks() {
                 <span className="task-meta">
                   <span className={dueLabel(d).startsWith("Overdue") ? "overdue small" : "muted small"}>{dueLabel(d)}</span>
                   <Badge tone={d.kind === "exam" ? "ball" : "neutral"}>{d.kindLabel}</Badge>
+                  {d.onCalendar ? <Badge tone="success" icon="check">Calendar</Badge> : calendar.data?.connected && (
+                    <IconButton icon="calendar" label={`Add ${d.title} to Google Calendar`} onClick={() => setAdding(d)} />
+                  )}
                   <IconButton icon="close" label={`Remove ${d.title}`} onClick={() => remove(d)} />
                 </span>
               </li>
@@ -106,6 +112,8 @@ export function Tasks() {
         </form>
       </Card>
 
+      {adding && <AddToCalendar task={adding} onClose={() => setAdding(null)}
+        onAdded={(d) => { put(d); setAdding(null); setNote(`On your calendar: ${d.title}`); }} />}
       <div className="toast-dock">{note && <Toast action="OK" onAction={() => setNote(null)}>{note}</Toast>}</div>
     </div>
   );

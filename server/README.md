@@ -10,9 +10,9 @@ aide/
   core/            pure logic, no web code: drafter, safety checks, deadlines, planner, food, voice
   api/             one router per area (approvals, tasks, study, people, food, voice, settings) + security
   devices.py       paired phones: codes, passes, removal
+  channels/google.py    the Google sign-in; channels/calendar.py  busy times, adding events
   tailscale.py     turns phone access on and off
   push.py          notifications
-  gmail_signin.py  one-time Gmail sign-in
   channels/        where messages come from and replies go (Gmail now, Telegram in phase 5)
   db/              SQLite connection, numbered migrations, store.py (queries)
   import_aide1.py  bring your Aide 1 data over

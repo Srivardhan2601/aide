@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Approval } from "../app/api";
 import { dueLabel } from "../app/format";
 import { Approvals } from "../features/approvals/Approvals";
+import { Google } from "../features/google/Google";
 import { Pair } from "../features/phone/Pair";
 import { Phone } from "../features/phone/Phone";
 import { Setup } from "../features/setup/Setup";
@@ -11,7 +12,7 @@ import { Tasks } from "../features/tasks/Tasks";
 const approval = (id: number, over: Partial<Approval> = {}): Approval => ({
   id, channel: "whatsapp", from: `Friend ${id}`, original: "Are you coming tomorrow?", draft: "Yes, see you there!",
   tone: "default", bucket: "ask", bucketLabel: "Ask first", reason: "", confidence: "high", urgent: false,
-  status: "pending", sendAt: null, createdAt: "2026-12-22T10:00:00Z", snoozeUntil: null, autoSent: false, ...over,
+  status: "pending", sendAt: null, createdAt: "2026-12-22T10:00:00Z", snoozeUntil: null, autoSent: false, delivers: true, ...over,
 });
 
 type Call = { method: string; path: string; body: unknown };
@@ -119,12 +120,80 @@ describe("Tasks", () => {
     routes = {
       "GET /deadlines": () => [],
       "POST /capture": () => ({ kind: "deadline", deadline: { id: 3, title: "DBMS exam", kind: "exam", kindLabel: "Exam",
-        dueDate: "2026-12-25", dueTime: null, source: "manual", sender: null, channel: null, done: false } }),
+        dueDate: "2026-12-25", dueTime: null, source: "manual", sender: null, channel: null, done: false, onCalendar: false } }),
+      "GET /calendar": () => ({ connected: false }),
     };
     render(<Tasks />);
     fireEvent.change(await screen.findByLabelText("Quick add"), { target: { value: "DBMS exam on friday" } });
     fireEvent.click(screen.getAllByRole("button", { name: "Add" })[0]!);
     await screen.findByText("DBMS exam");
+  });
+});
+
+describe("Things Aide can't send itself", () => {
+  it("copies the reply and never claims it was sent", async () => {
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal("navigator", { ...navigator, userAgent: "test", clipboard: { writeText } });
+    routes = {
+      "GET /approvals?status=pending": () => [approval(1, { delivers: false })],
+      "POST /approvals/1/approve": () => approval(1, { status: "sending" }),
+    };
+    render(<Approvals undoSeconds={5} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Approve and copy" }));
+    await screen.findByText("Copied. Paste it to Friend 1 in WhatsApp.");
+    expect(writeText).toHaveBeenCalledWith("Yes, see you there!");
+    expect(screen.queryByText(/Sending to/)).toBeNull();
+  });
+});
+
+describe("Google", () => {
+  const status = (over = {}) => ({ client: false, waiting: false, gmail: false, calendar: false, problem: null, ...over });
+
+  it("takes the file, then offers Connect", async () => {
+    routes = { "GET /google": () => status() };
+    const real = globalThis.fetch;
+    let sent: unknown;
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (!url.endsWith("/google/client")) return (real as typeof fetch)(url, init);
+      sent = init?.body;
+      return new Response(JSON.stringify(status({ client: true })));
+    }));
+    render(<Google back={() => {}} />);
+    const input = await screen.findByLabelText("File from Google Cloud");
+    expect(screen.queryByRole("button", { name: "Connect Google" })).toBeNull();
+    const file = new File(["{}"], "client.json");
+    fireEvent.change(input, { target: { files: [file] } });
+    await screen.findByRole("button", { name: "Connect Google" });
+    expect(sent).toBe(file);
+  });
+
+  it("shows what went wrong", async () => {
+    routes = { "GET /google": () => status({ client: true, problem: "You cancelled on Google's page." }) };
+    render(<Google back={() => {}} />);
+    expect((await screen.findByRole("alert")).textContent).toContain("cancelled");
+  });
+});
+
+describe("Add to calendar", () => {
+  const task = { id: 7, title: "OS exam", kind: "exam", kindLabel: "Exam", dueDate: "2026-12-25", dueTime: "10:00", source: "manual",
+    sender: null, channel: null, done: false, onCalendar: false };
+
+  it("shows exactly what will be added, and adds only on Add", async () => {
+    routes = {
+      "GET /deadlines": () => [task],
+      "GET /calendar": () => ({ connected: true }),
+      "GET /calendar/preview?deadlineId=7&minutes=180": () => ({ title: "OS exam", when: "Fri 25 Dec, 10 AM to 1 PM", allDay: false, blocks: true, overlaps: ["Christmas"] }),
+      "POST /calendar/events": () => ({ ...task, onCalendar: true }),
+    };
+    render(<Tasks />);
+    fireEvent.click(await screen.findByRole("button", { name: "Add OS exam to Google Calendar" }));
+    await screen.findByText(/Fri 25 Dec, 10 AM to 1 PM/);
+    screen.getByText(/Christmas/);
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+    fireEvent.click(screen.getAllByRole("button", { name: "Add" }).at(-1)!);
+    await screen.findByText("On your calendar: OS exam");
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({ deadlineId: 7, minutes: 180 });
+    expect(screen.queryByRole("button", { name: "Add OS exam to Google Calendar" })).toBeNull();
   });
 });
 

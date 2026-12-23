@@ -23,9 +23,10 @@ def default_topics(name: str, n: int = 4) -> list[str]:
 
 
 def build_plan(subjects: list[dict], today: date, daily_minutes: int,
-               done: set[tuple[int, str, str]]) -> tuple[list[dict], list[str]]:
+               done: set[tuple[int, str, str]], free: dict[date, int] | None = None) -> tuple[list[dict], list[str]]:
     """subjects: [{id, name, exam_date: date, topics: [..], minutes_per_topic}]
     done: {(subject_id, topic, kind)} already completed.
+    free: minutes free on a day, from the calendar (days not in it aren't limited).
     Returns (sessions, warnings). Sessions: {subject_id, subject, topic, kind, day: date, minutes}."""
     active = [s for s in subjects if s["exam_date"] > today]
     remaining = {s["id"]: [t for t in (s["topics"] or default_topics(s["name"])) if (s["id"], t, "study") not in done]
@@ -37,7 +38,7 @@ def build_plan(subjects: list[dict], today: date, daily_minutes: int,
 
     day = today
     while day < last:
-        cap = daily_minutes
+        cap = min(daily_minutes, (free or {}).get(day, daily_minutes))
         # 1. The day before an exam: full revision first.
         for s in sorted(active, key=lambda s: s["exam_date"]):
             if s["exam_date"] - timedelta(days=1) == day and (s["id"], REVISION, "revision") not in done:

@@ -173,3 +173,17 @@ def test_reply_subject_not_doubled():
 
 def test_gmail_off_by_default(client):
     assert client.get("/api/health").json()["gmail"] is False
+
+
+def test_a_real_email_is_never_marked_sent_while_disconnected(gmail_app):
+    c, app, service = gmail_app
+    s = app.state.services
+    s.poll_gmail()
+    a = c.get("/api/approvals?status=pending").json()[0]
+    assert a["delivers"] is True
+    s.disconnect_google()
+    c.post(f"/api/approvals/{a['id']}/approve")
+    time.sleep(0.9)
+    back = c.get(f"/api/approvals/{a['id']}").json()
+    assert back["status"] == "pending" and "Not sent" in back["reason"]
+    assert c.get("/api/sent").json() == []

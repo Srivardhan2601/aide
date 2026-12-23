@@ -14,10 +14,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from ..channels import gmail as gmail_mod
+from ..channels import google
 from ..config import Settings
 from ..services import Services
-from . import approvals, food, people, phone, settings as settings_routes, setup, study, tasks, voice
+from . import approvals, calendar as calendar_routes, food, people, phone, settings as settings_routes, setup, study, tasks, voice
 from .security import LOCAL_ORIGIN, make_guard
 
 log = logging.getLogger("aide")
@@ -28,11 +28,13 @@ mimetypes.add_type("application/manifest+json", ".webmanifest")
 NO_CACHE = {"Cache-Control": "no-cache"}  # always check for a newer app after an update
 
 
-def create_app(settings: Settings | None = None, drafter=None, gmail=None) -> FastAPI:
+def create_app(settings: Settings | None = None, drafter=None, gmail=None, calendar=None) -> FastAPI:
     settings = settings or Settings.from_env()
-    if gmail is None and settings.gmail:
-        gmail = gmail_mod.connect()  # None (with a clear log line) if not signed in yet
-    services = Services(settings, drafter=drafter, gmail=gmail)
+    services = Services(settings, drafter=drafter, gmail=gmail, calendar=calendar)
+    if settings.google:
+        creds = google.load()  # None until you connect Google in Settings
+        if creds:
+            services.connect_google(creds)
 
     async def send_loop():
         while True:
@@ -42,21 +44,16 @@ def create_app(settings: Settings | None = None, drafter=None, gmail=None) -> Fa
                 log.exception("send loop error")
             await asyncio.sleep(0.25)
 
-    async def gmail_loop():
+    async def google_loop():  # always running, so connecting Google in Settings works without a restart
         while True:
-            try:
-                n = await asyncio.to_thread(services.poll_gmail)
-                if n:
-                    log.info("Queued %s new email(s) from Gmail.", n)
-            except Exception:  # noqa: BLE001 - a network blip shouldn't stop the app
-                log.exception("Gmail check failed; will retry.")
+            await asyncio.to_thread(services.check_google)
             await asyncio.sleep(settings.gmail_poll_seconds)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         running = [asyncio.create_task(send_loop())]
-        if services.gmail is not None and settings.gmail_poll_seconds > 0:  # 0 = manual checks only (tests)
-            running.append(asyncio.create_task(gmail_loop()))
+        if settings.gmail_poll_seconds > 0:  # 0 = manual checks only (tests)
+            running.append(asyncio.create_task(google_loop()))
         log.info("Aide ready. Drafter: %s. Gmail: %s. Undo window: %ss. DB: %s", services.drafter.kind,
                  "connected" if services.gmail is not None else "off", settings.undo_seconds, settings.db_path)
         try:
@@ -71,7 +68,7 @@ def create_app(settings: Settings | None = None, drafter=None, gmail=None) -> Fa
     app.middleware("http")(make_guard(settings.cors_origins, services.devices))
     app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_origin_regex=LOCAL_ORIGIN.pattern,
                        allow_methods=["*"], allow_headers=["*"])
-    for module in (approvals, tasks, study, people, food, voice, settings_routes, setup, phone):
+    for module in (approvals, tasks, study, people, food, voice, settings_routes, setup, phone, calendar_routes):
         app.include_router(module.router)
 
     # The built React app (web/dist). Unknown paths get index.html so the app's own routes work on reload.

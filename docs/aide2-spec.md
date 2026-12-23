@@ -72,7 +72,10 @@ Decisions:
   instead of the fixed "evenings" text.
 - Exams and deadlines found in messages can be added to the calendar, **after you approve each one**.
 - Study sessions are planned around classes and events.
-- Same Google Cloud project and sign-in as Gmail; one extra permission.
+- One Google sign-in for Gmail and Calendar, done in Settings, Google (no terminal). The calendar
+  permission covers only calendars you own (`calendar.events.owned`); Aide reads the main one.
+- Anything that shares your free time always waits for approval, even with auto-send on.
+- Events stay in memory: never in the database, backups or Claude prompts (only open times are).
 
 ### 4.3 Phone app that works anywhere
 - **Tailscale** (free for personal use) puts your phone and laptop on a private network that works on any
@@ -134,9 +137,9 @@ replace it.
 |---|---|
 | 0. Foundation ✔ | New folders, server modules, trust core + its tests ported, database migrations, one check command |
 | 1. Design system (cricket theme, awaiting approval) | Tokens, components, design page (Sri approves the look) |
-| 2. Core app (server ✔, data import ✔, screens ✔, Setup screen ✔, install.cmd written, first Windows run under way; live Gmail test next) | Home, Approvals, Tasks, Settings, Setup screen on the new stack, Gmail working, **your Aide 1 data imported**, `install.cmd`. **Aide 2 replaces Aide 1 here** |
-| 3. Phone anywhere (built ✔; test on a real phone next) | Tailscale setup, device passes for every device, PWA |
-| 4. Google Calendar | Read schedule, real availability, approved calendar adds |
+| 2. Core app (server ✔, data import ✔, screens ✔, Setup screen ✔, install.cmd ✔; live Gmail test next) | Home, Approvals, Tasks, Settings, Setup screen on the new stack, Gmail working, **your Aide 1 data imported**, `install.cmd`. **Aide 2 replaces Aide 1 here** |
+| 3. Phone anywhere ✔ | Tailscale setup, device passes for every device, PWA |
+| 4. Google Calendar (built ✔; connect a real account next) | Read schedule, real availability, approved calendar adds |
 | 5. Telegram | Real chats through the shared channel interface |
 | 6. Study help | Notes, quiz mode (typed + voice), weak-topic tracking |
 | 7. Carry the rest | Food, people notes, search, backup, talk mode |

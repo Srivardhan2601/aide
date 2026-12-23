@@ -9,13 +9,16 @@ import json
 import logging
 import re
 import threading
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
 from .config import BUCKET_LABELS, DATA_DIR, Settings, load_json
 from .core import deadlines as deadlines_mod
-from .core import food, planner
-from .core.classifier import guess_group
+from .channels import google
+from .channels.calendar import DAYS_AHEAD, Calendar
+from .channels.gmail import Gmail
+from .core import availability, food, planner
+from .core.classifier import classify, guess_group
 from .core.drafter import get_drafter
 from .db.store import DB, iso, parse_iso, utcnow
 from .devices import Devices
@@ -27,6 +30,7 @@ URGENT = re.compile(r"\b(urgent|asap|emergency|immediately|right now|hospital|ac
 AUTOSEND_DEFAULTS = {"enabled": False, "daily_cap": 10}
 FOOD_DEFAULTS = {"area": "", "diet": "no preference", "spice": "medium", "budget_cap": 500,
                  "preferred_app": "swiggy", "favorites": [], "avoid": [], "notes": ""}
+HOURS_DEFAULTS = {"start": "09:00", "end": "21:00"}  # when others may ask for your time, and you study
 BACKUP_DIR: Path = DATA_DIR / "backups"  # safety copies before a restore or import
 
 
@@ -74,7 +78,7 @@ def deadline_json(r) -> dict:
     return {"id": r["id"], "title": r["title"], "kind": r["kind"],
             "kindLabel": deadlines_mod.KIND_LABEL.get(r["kind"], "Task"), "dueDate": r["due_date"],
             "dueTime": r["due_time"], "source": r["source"], "sender": r["sender"], "channel": r["channel"],
-            "done": bool(r["done"])}
+            "done": bool(r["done"]), "onCalendar": bool(r["on_calendar"])}
 
 
 def food_json(o: dict, prefs: dict | None = None) -> dict:
@@ -90,13 +94,17 @@ def food_json(o: dict, prefs: dict | None = None) -> dict:
 
 
 class Services:
-    def __init__(self, settings: Settings, drafter=None, gmail=None):
+    def __init__(self, settings: Settings, drafter=None, gmail=None, calendar=None):
         self.settings = settings
         self.db = DB(settings.db_path)
         self.devices = Devices(self.db)
         self.push = Push(self.db)
         self.drafter = drafter or get_drafter(settings.model, settings.fallbacks)
         self.gmail = gmail
+        self.calendar = calendar
+        self.calendar_lock = threading.Lock()  # one "add to calendar" at a time
+        self.google = google.SignIn(self.connect_google)
+        self.google_problem: str | None = None  # what's wrong with the connection, in plain words
         # Recent replies you edited become examples of your voice for future drafts.
         self.drafter.learned_source = lambda: self.db.list_learned(limit=8)
         self.poll_lock = threading.Lock()  # one inbox check at a time, so an email is never queued twice
@@ -106,14 +114,35 @@ class Services:
         return (self.db.get_setting("quiet", {}) or {}).get("allow", [])
 
     def aj(self, r) -> dict:
-        return approval_json(r, self.quiet_allow())
+        # delivers: approving really sends it. Otherwise (a pasted message) you send it yourself.
+        return {**approval_json(r, self.quiet_allow()), "delivers": self.db.gmail_link_for_approval(r["id"]) is not None}
+
+    def draft(self, *, sender: str, text: str, **kw):
+        """Every draft goes through here. If they're asking for your time, it uses your calendar, and then
+        always waits for you: when you're free is yours to share."""
+        a = None
+        busy = self.calendar.busy() if self.calendar else None
+        if busy is not None and classify(text, sender).bucket != "never":
+            a = availability.for_message(text, busy, *self.free_hours(), datetime.now())
+        if a is None:
+            return self.drafter.draft(sender=sender, text=text, **kw)
+        d = self.drafter.draft(sender=sender, text=text, availability=a, **kw)
+        if d.bucket == "never":
+            return d
+        d.bucket = "ask"
+        d.confidence = "low" if a.clash or d.confidence == "low" else "medium"
+        wrong = availability.times_outside(d.draft, a)
+        d.reason = (f"You're busy {availability.day_name(a.asked.date())} at {availability.clock(a.asked)}." if a.clash
+                    else f"Check the time: {wrong[0]} isn't one of your free times." if wrong
+                    else "Asks for your time. Checked against your calendar.")
+        return d
 
     def ingest(self, channel: str, sender: str, text: str) -> int:
         """Store an incoming message, draft a reply and queue it. Returns the approval id."""
         db = self.db
         msg_id = db.add_message(channel, sender, text)
         history = db.conversation(channel, sender, before_message_id=msg_id)
-        d = self.drafter.draft(channel=channel, sender=sender, text=text, history=history, about=self.notes_for(sender))
+        d = self.draft(channel=channel, sender=sender, text=text, history=history, about=self.notes_for(sender))
         # Every message lands in the approval queue unless auto-send is on and it's one of the safest.
         aid = db.add_approval(message_id=msg_id, channel=channel, sender=sender, original=text, draft=d.draft,
                               tone="default", bucket=d.bucket, reason=d.reason, confidence=d.confidence)
@@ -167,9 +196,11 @@ class Services:
                 except Exception:  # noqa: BLE001 - learning must never block sending
                     log.exception("Couldn't record a learned example for approval %s.", r["id"])
                 n += 1
-            except Exception:  # noqa: BLE001 - never lose a reply silently
+            except Exception as e:  # noqa: BLE001 - never lose a reply silently
                 log.exception("Sending approval %s failed; returning it to pending.", r["id"])
-                self.db.update_approval(r["id"], status="pending", send_at=None)
+                self.db.update_approval(r["id"], status="pending", send_at=None, reason="Not sent. " + (
+                    google.explain(e) or (str(e) + "." if isinstance(e, RuntimeError) else "Couldn't reach Gmail."))
+                    + " Approve again to retry.")
         return n
 
     def poll_gmail(self) -> int:
@@ -229,6 +260,71 @@ class Services:
             r = self.db.conn.execute("SELECT notes FROM people WHERE name = ?", (sender,)).fetchone()
         return r["notes"] if r else ""
 
+    # ----- Google --------------------------------------------------------------
+    def connect_google(self, creds) -> None:
+        """Start using a Google sign-in. Goes online only when something is first needed."""
+        from googleapiclient.discovery import build
+        self.gmail = (Gmail(build("gmail", "v1", credentials=creds, cache_discovery=False))
+                      if self.settings.gmail and google.allows(creds, google.GMAIL_SCOPES) else None)
+        self.calendar = (Calendar(build("calendar", "v3", credentials=creds, cache_discovery=False))
+                         if google.allows(creds, google.CALENDAR_SCOPES) else None)
+        self.google_problem = None
+
+    def disconnect_google(self) -> None:
+        self.gmail = self.calendar = self.google_problem = None
+        self.google.problem = None
+        self.replan_if_calendar_changed()
+
+    def check_google(self, force: bool = False) -> None:
+        """One round of background checks: new email, and the calendar every 5 minutes (or now)."""
+        problem = None
+        for name, work in (("Gmail", self.poll_gmail), ("Calendar", lambda: self.refresh_calendar(force))):
+            try:
+                work()
+            except Exception as e:  # noqa: BLE001 - offline or signed out: try again next time
+                problem = google.explain(e) or problem
+                log.warning("%s check didn't work (%s); will retry.", name, type(e).__name__)
+        self.google_problem = problem
+
+    def refresh_calendar(self, force: bool = False) -> None:
+        if self.calendar and (force or self.calendar.age() > 300):
+            self.calendar.refresh()
+            self.replan_if_calendar_changed()
+
+    # ----- when you're free ------------------------------------------------------
+    def free_hours(self) -> tuple[time, time]:
+        h = {**HOURS_DEFAULTS, **(self.db.get_setting("calendar_hours", {}) or {})}
+        return time.fromisoformat(h["start"]), time.fromisoformat(h["end"])
+
+    def free_by_day(self) -> dict[date, int] | None:
+        """Free minutes on each coming day, or None without an up-to-date calendar."""
+        busy = self.calendar.busy() if self.calendar else None
+        if busy is None:
+            return None
+        today = datetime.now().date()
+        return {d: availability.free_minutes(d, busy, *self.free_hours())
+                for d in (today + timedelta(days=i) for i in range(DAYS_AHEAD))}
+
+    def replan_if_calendar_changed(self) -> None:
+        """Re-plan study around your calendar, but only when it matters to the plan."""
+        if self.calendar and self.calendar.busy() is None:
+            return  # couldn't check: keep the last plan
+        free = self.free_by_day()
+        now = {d.isoformat(): m for d, m in free.items()} if free is not None else None
+        if now != self.db.get_setting("calendar_free") and self.subjects():
+            self.replan()
+        self.db.set_setting("calendar_free", now)
+
+    def calendar_today(self) -> list[dict]:
+        """What's left on your calendar today and tomorrow."""
+        if not self.calendar or self.calendar.busy() is None:
+            return []
+        now = datetime.now()
+        end = datetime.combine(now.date() + timedelta(days=2), time.min)
+        return [{"title": e["title"], "allDay": e["allDay"], "start": e["start"].isoformat(timespec="minutes"),
+                 "end": e["end"].isoformat(timespec="minutes")}
+                for e in self.calendar.events if e["end"] > now and e["start"] < end]
+
     # ----- study plan ----------------------------------------------------------
     def study_settings(self) -> dict:
         return {"daily_minutes": 240, **(self.db.get_setting("study", {}) or {})}
@@ -244,7 +340,8 @@ class Services:
         with db.lock:
             done_rows = db.conn.execute("SELECT subject_id, topic, kind FROM study_sessions WHERE done = 1").fetchall()
             done = {(r["subject_id"], r["topic"], r["kind"]) for r in done_rows}
-            sessions, warnings = planner.build_plan(self.subjects(), today, self.study_settings()["daily_minutes"], done)
+            sessions, warnings = planner.build_plan(self.subjects(), today, self.study_settings()["daily_minutes"], done,
+                                                    self.free_by_day())
             db.conn.execute("DELETE FROM study_sessions WHERE done = 0")
             db.conn.executemany(
                 "INSERT INTO study_sessions (subject_id, subject, topic, kind, day, minutes) VALUES (?, ?, ?, ?, ?, ?)",
@@ -262,4 +359,12 @@ class Services:
         today = datetime.now().date().isoformat()
         with self.db.lock:
             rows = self.db.conn.execute("SELECT * FROM study_sessions WHERE day = ? ORDER BY kind DESC, id", (today,)).fetchall()
-        return [self.session_json(r) for r in rows]
+        sessions = [{**self.session_json(r), "at": None} for r in rows]
+        busy = self.calendar.busy() if self.calendar else None
+        if busy is not None:  # suggest a time for what's left, around your calendar
+            now = datetime.now()
+            left = [x for x in sessions if not x["done"]]
+            free = availability.gaps(now.date(), busy, *self.free_hours(), now)
+            for x, at in zip(left, availability.place([x["minutes"] for x in left], free)):
+                x["at"] = at.strftime("%H:%M") if at else None
+        return sessions

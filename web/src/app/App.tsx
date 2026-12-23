@@ -3,6 +3,7 @@ import { DesignPage } from "../design/DesignPage";
 import { Icon, type IconName } from "../design/components";
 import { useTheme } from "../design/theme";
 import { Approvals } from "../features/approvals/Approvals";
+import { Google } from "../features/google/Google";
 import { Home } from "../features/home/Home";
 import { Pair } from "../features/phone/Pair";
 import { Phone } from "../features/phone/Phone";
@@ -55,7 +56,7 @@ function Shell({ route, go }: { route: Exclude<Route, "design">; go: (r: Route) 
   useEffect(() => { window.scrollTo(0, 0); }, [route]);
 
   if (needsPairing) return <Pair onPaired={() => setNeedsPairing(false)} />;
-  const tab = route === "setup" || route === "phone" ? "settings" : route;
+  const tab = route === "setup" || route === "phone" || route === "google" ? "settings" : route;
   return (
     <div className="app">
       <div className="outfield-band" aria-hidden="true" />
@@ -64,6 +65,7 @@ function Shell({ route, go }: { route: Exclude<Route, "design">; go: (r: Route) 
         {route === "approvals" && <Approvals undoSeconds={undoSeconds} />}
         {route === "tasks" && <Tasks />}
         {route === "settings" && <Settings theme={theme} setTheme={setTheme} go={go} />}
+        {route === "google" && <Google back={() => go("settings")} />}
         {route === "phone" && <Phone back={() => go("settings")} />}
         {route === "setup" && <Setup back={() => go("settings")} />}
       </main>

@@ -12,6 +12,7 @@ export function Home({ go }: { go: (r: "approvals" | "tasks" | "setup") => void 
   const b = brief.data;
   const s = stats.data;
   const studyDone = b.study.filter((x) => x.done).length;
+  const hm = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   const due: Deadline[] = [...b.overdue, ...b.today, ...b.tomorrow];
 
   return (
@@ -20,6 +21,10 @@ export function Home({ go }: { go: (r: "approvals" | "tasks" | "setup") => void 
         <p className="eyebrow">{new Date(b.date + "T00:00").toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}</p>
         <h1>{b.headline}</h1>
       </header>
+
+      {b.googleProblem && (
+        <Card><h3>Google needs you</h3><p className="muted top-gap-sm">{b.googleProblem} On your laptop: Settings, then Google.</p></Card>
+      )}
 
       <Scoreboard title="Today's innings" scores={[
         { label: "To review", value: String(b.pending), sub: b.snoozed ? `${b.snoozed} later` : undefined },
@@ -48,6 +53,16 @@ export function Home({ go }: { go: (r: "approvals" | "tasks" | "setup") => void 
         </Card>
       )}
 
+      {b.calendar.length > 0 && (
+        <Card>
+          <h3>On your calendar</h3>
+          {b.calendar.map((e, i) => (
+            <ListRow key={i} title={e.title}
+              subtitle={`${e.start.slice(0, 10) <= b.date ? "Today" : "Tomorrow"}, ${e.allDay ? "all day" : `${hm(e.start)} to ${hm(e.end)}`}`} />
+          ))}
+        </Card>
+      )}
+
       {b.study.length > 0 && (
         <Card>
           <div className="row-between">
@@ -58,7 +73,7 @@ export function Home({ go }: { go: (r: "approvals" | "tasks" | "setup") => void 
           <ul className="plain-list">
             {b.study.map((x, i) => (
               <li key={i} className={x.done ? "done" : undefined}>
-                {x.subject}{x.topic ? ` · ${String(x.topic)}` : ""} <span className="muted">({fmtMinutes(x.minutes)})</span>
+                {x.subject}{x.topic ? ` · ${String(x.topic)}` : ""} <span className="muted">({fmtMinutes(x.minutes)}{x.at && !x.done ? `, fits at ${hm(`${b.date}T${x.at}`)}` : ""})</span>
               </li>
             ))}
           </ul>

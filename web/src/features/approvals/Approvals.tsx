@@ -9,7 +9,7 @@ import {
 import { LoadError } from "../home/Home";
 
 type Leaving = { id: number; kind: "six" | "skip" };
-type Sending = { id: number; to: string; key: number };
+type Sending = { id: number; text: string; key: number };
 const TONES = [["shorter", "Shorter"], ["warmer", "Warmer"], ["formal", "Formal"]] as const;
 const LEAVE_MS = { six: 700, skip: 420 };
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -48,13 +48,18 @@ export function Approvals({ undoSeconds }: { undoSeconds: number }) {
 
   async function approve(a: Approval) {
     const draft = edits[a.id];
+    // Aide can't send in this app: copy the reply (now, while the tap still allows it) for you to paste.
+    const copied = !a.delivers && await Promise.resolve(navigator.clipboard?.writeText((draft ?? a.draft).trim()))
+      .then(() => !!navigator.clipboard, () => false);
     try {
       await api.approve(a.id, draft !== undefined && draft.trim() !== a.draft ? draft.trim() : undefined);
     } catch (e) { fail(e); void q.reload(); return; }
     setCleared(false);
     setNote(null);
     leave(a.id, "six");
-    setSending({ id: a.id, to: a.from, key: Date.now() });
+    const app = CHANNEL_LABEL[a.channel] ?? a.channel;
+    setSending({ id: a.id, key: Date.now(), text: a.delivers ? `Sending to ${a.from}…`
+      : copied ? `Copied. Paste it to ${a.from} in ${app}.` : `Approved. Send it to ${a.from} in ${app} yourself.` });
   }
 
   async function undo(s: Sending) {
@@ -127,7 +132,7 @@ export function Approvals({ undoSeconds }: { undoSeconds: number }) {
                 </div>
                 <blockquote className="original">{a.original}</blockquote>
                 <ThirdUmpire reviewing={reviewing === a.id}>
-                  <TextArea label="Your reply" value={draft} rows={Math.min(8, Math.max(3, draft.split("\n").length + 1))}
+                  <TextArea label="Your reply" value={draft} rows={Math.min(8, Math.max(3, draft.split("\n").reduce((n, l) => n + Math.ceil((l.length + 1) / 34), 0)))}
                     disabled={busy} onChange={(e) => setEdits((m) => ({ ...m, [a.id]: e.target.value }))}
                     hint={a.reason || undefined} />
                 </ThirdUmpire>
@@ -140,7 +145,8 @@ export function Approvals({ undoSeconds }: { undoSeconds: number }) {
                 </div>
                 <div className="approval-actions">
                   <Button variant="ghost" icon="skip" disabled={busy} onClick={() => skip(a)}>Skip</Button>
-                  <Button variant="primary" icon="send" disabled={busy || !draft.trim()} onClick={() => approve(a)}>Approve</Button>
+                  <Button variant="primary" icon={a.delivers ? "send" : "check"} disabled={busy || !draft.trim()} onClick={() => approve(a)}>
+                    {a.delivers ? "Approve" : "Approve and copy"}</Button>
                 </div>
               </Card>
             );
@@ -151,8 +157,11 @@ export function Approvals({ undoSeconds }: { undoSeconds: number }) {
       <div className="toast-dock">
         {sending ? (
           <UndoDelivery key={sending.key} seconds={undoSeconds} onUndo={() => undo(sending)}
-            onDone={() => setSending((s) => (s?.key === sending.key ? null : s))}>
-            Sending to {sending.to}…
+            onDone={() => {
+              setSending((s) => (s?.key === sending.key ? null : s));
+              timers.current.push(window.setTimeout(() => void q.reload(), 2500)); // back in the list if it couldn't be sent
+            }}>
+            {sending.text}
           </UndoDelivery>
         ) : note ? (
           <Toast action="OK" onAction={() => setNote(null)}>{note}</Toast>

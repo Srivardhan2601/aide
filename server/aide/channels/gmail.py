@@ -1,7 +1,6 @@
 """Gmail: read new mail into the approval queue, send approved replies in the same thread.
 
-Off until you've signed in once with `python -m aide.gmail_signin`
-(see GMAIL_SETUP.md). Nothing is ever sent without your approval: an incoming email
+Off until you connect Google in Settings (channels/google.py). Nothing is ever sent without your approval: an incoming email
 becomes a pending draft like any other message, and only an approved reply goes out,
 after the undo window.
 
@@ -13,22 +12,12 @@ from __future__ import annotations
 import base64
 import logging
 import re
+import threading
 from dataclasses import dataclass
 from email.message import EmailMessage
 from email.utils import getaddresses, parseaddr
-from pathlib import Path
-
-from ..config import DATA_DIR
 
 log = logging.getLogger("aide.gmail")
-
-SCOPES = [
-    "https://www.googleapis.com/auth/gmail.readonly",
-    "https://www.googleapis.com/auth/gmail.send",
-]
-SECRETS_DIR = DATA_DIR / "secrets"              # Google sign-in; never in backups
-CREDENTIALS_FILE = SECRETS_DIR / "credentials.json"  # OAuth client, downloaded from Google Cloud
-TOKEN_FILE = SECRETS_DIR / "token.json"              # created by aide/gmail_signin.py
 
 # Recent unread mail in the primary inbox. Promotions/social/updates are skipped.
 DEFAULT_QUERY = "in:inbox is:unread newer_than:2d -category:promotions -category:social -category:updates"
@@ -132,15 +121,20 @@ class Gmail:
         self.service = service
         self.query = query
         self.max_results = max_results
+        self.lock = threading.Lock()  # Google's client isn't safe to share between threads
+
+    def _run(self, request):
+        with self.lock:
+            return request.execute()
 
     def fetch_new(self, seen) -> list[IncomingEmail]:
         """Unread inbox mail Aide hasn't queued yet. `seen(gmail_id) -> bool`."""
-        res = self.service.users().messages().list(userId="me", q=self.query, maxResults=self.max_results).execute()
+        res = self._run(self.service.users().messages().list(userId="me", q=self.query, maxResults=self.max_results))
         out = []
         for ref in res.get("messages", []) or []:
             if seen(ref["id"]):
                 continue
-            msg = self.service.users().messages().get(userId="me", id=ref["id"], format="full").execute()
+            msg = self._run(self.service.users().messages().get(userId="me", id=ref["id"], format="full"))
             if "SENT" in (msg.get("labelIds") or []):
                 continue  # your own message
             out.append(parse_message(msg))
@@ -149,30 +143,6 @@ class Gmail:
     def send_reply(self, link, text: str) -> str:
         raw = build_reply(to=link["reply_to"], subject=link["subject"], body=text,
                           in_reply_to=link["rfc_message_id"], references=link["references_hdr"])
-        sent = self.service.users().messages().send(
-            userId="me", body={"raw": raw, "threadId": link["thread_id"]}).execute()
+        sent = self._run(self.service.users().messages().send(
+            userId="me", body={"raw": raw, "threadId": link["thread_id"]}))
         return sent.get("id", "")
-
-
-def connect() -> Gmail | None:
-    """Build a real client from secrets/token.json, or return None with a clear log line."""
-    if not TOKEN_FILE.exists():
-        log.warning("AIDE_GMAIL=on but %s is missing. Run `python -m aide.gmail_signin` first.", TOKEN_FILE)
-        return None
-    try:
-        from google.auth.transport.requests import Request
-        from google.oauth2.credentials import Credentials
-        from googleapiclient.discovery import build
-    except ImportError:
-        log.error("Gmail libraries aren't installed. Run install.cmd again.")
-        return None
-
-    try:
-        creds = Credentials.from_authorized_user_file(str(TOKEN_FILE), SCOPES)
-        if not creds.valid:
-            creds.refresh(Request())
-            Path(TOKEN_FILE).write_text(creds.to_json(), encoding="utf-8")
-    except Exception as e:  # noqa: BLE001 - expired, revoked or offline: Aide still starts, without Gmail
-        log.error("Couldn't connect to Gmail (%s). If you're online, run `python -m aide.gmail_signin` again.", e)
-        return None
-    return Gmail(build("gmail", "v1", credentials=creds, cache_discovery=False))

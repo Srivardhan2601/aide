@@ -31,8 +31,9 @@ class Settings:
     model: str = DEFAULT_MODEL
     # Server-side refusal fallbacks ("default" or "off"). See drafter.py.
     fallbacks: str = "default"
-    # Gmail: from_env turns it on once you've signed in (python -m aide.gmail_signin); AIDE_GMAIL=off/on overrides.
-    gmail: bool = False
+    # Use the saved Google sign-in (Settings, Google). Off here so tests never touch a real account.
+    google: bool = False
+    gmail: bool = True  # AIDE_GMAIL=off keeps Gmail off even when signed in
     gmail_poll_seconds: float = 60.0
     port: int = 8000
     cors_origins: list[str] = field(default_factory=lambda: [
@@ -48,8 +49,8 @@ class Settings:
             undo_seconds=float(os.environ.get("AIDE_UNDO_SECONDS", "5")),
             model=os.environ.get("AIDE_MODEL", DEFAULT_MODEL),
             fallbacks=os.environ.get("AIDE_FALLBACKS", "default"),
-            gmail=(os.environ.get("AIDE_GMAIL") or ("on" if (DATA_DIR / "secrets" / "token.json").is_file() else "off")
-                   ).lower() in ("on", "1", "true", "yes"),
+            google=True,
+            gmail=os.environ.get("AIDE_GMAIL", "on").lower() in ("on", "1", "true", "yes"),
             gmail_poll_seconds=float(os.environ.get("AIDE_GMAIL_POLL_SECONDS", "60")),
             port=int(os.environ.get("AIDE_PORT", "8000")),
         )

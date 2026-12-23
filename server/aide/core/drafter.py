@@ -18,7 +18,8 @@ from dataclasses import dataclass
 
 from .classifier import Classification, classify, guess_group, stricter
 from ..config import BUCKET_LABELS, load_profile, load_rules
-from .guardrails import violations
+from .availability import Availability, clock, day_name, offer
+from .guardrails import AGREE_COMMITMENT, _hits, violations
 
 log = logging.getLogger("aide.drafter")
 
@@ -142,7 +143,8 @@ def _ago(at: str) -> str:
 
 
 def build_user_prompt(channel: str, sender: str, text: str, group: str, tone: str, previous_draft: str | None,
-                      history: list | None = None, about: str = "", instruction: str = "") -> str:
+                      history: list | None = None, about: str = "", instruction: str = "",
+                      availability: Availability | None = None) -> str:
     parts = []
     if about.strip():
         notes = " ".join(about.split())[:1000]
@@ -157,6 +159,8 @@ def build_user_prompt(channel: str, sender: str, text: str, group: str, tone: st
             f"{lines}\n</conversation_history>")
     parts.append(
         f"<incoming_message channel=\"{channel}\" from=\"{sender}\" likely_group=\"{group}\">\n{text}\n</incoming_message>")
+    if availability:
+        parts.append(_calendar_note(availability))
     if previous_draft:
         parts.append(f"<previous_draft>\n{previous_draft}\n</previous_draft>")
     if instruction.strip():
@@ -170,6 +174,16 @@ def build_user_prompt(channel: str, sender: str, text: str, group: str, tone: st
     else:
         parts.append("Draft the reply.")
     return "\n\n".join(parts)
+
+
+def _calendar_note(a: Availability) -> str:
+    lines = [f"Open times: {offer(a.slots)}." if a.slots else "No open times then."]
+    if a.asked:
+        lines.append(f"They named {day_name(a.asked.date())} at {clock(a.asked)}: the user "
+                     + ("is busy then." if a.clash else "looks free then."))
+    return ("<calendar>\nFrom the user's own calendar, checked just now. " + " ".join(lines) + "\n"
+            "If it helps, offer one or two of these open times as options. Never mention any other time as free, never "
+            "accept or confirm a time (the user will), and never say or hint what they're busy with.\n</calendar>")
 
 
 DRAFT_SCHEMA = {
@@ -280,15 +294,29 @@ def _apply_instruction(draft: str, instruction: str, sender: str, group: str) ->
     return None
 
 
+def _about_time(a: Availability, sender: str, group: str) -> str:
+    name = first_name(sender)
+    hi = (f"Hi {name}," if name else "Hi there,") if group in FORMAL_GROUPS else (f"Hey {name}!" if name else "Hey!")
+    if a.clash:
+        sorry = f"{hi} I'm not free at that time."
+        return f"{sorry} Would {offer(a.slots[:2])} work instead?" if a.slots else f"{sorry} Could we find another day?"
+    if not a.slots:
+        return f"{hi} My days are pretty full right now. Let me check and suggest a time."
+    return f"{hi} I'm free {offer(a.slots[:2])}. Would that work? I'll confirm once you pick."
+
+
 class MockDrafter:
     kind = "mock"
     learned_source = None  # templates don't use examples
 
     def draft(self, *, channel: str, sender: str, text: str, tone: str = "default", previous_draft: str | None = None,
-              history: list | None = None, about: str = "", instruction: str = "") -> Draft:
+              history: list | None = None, about: str = "", instruction: str = "",
+              availability: Availability | None = None) -> Draft:
         c = classify(text, sender)
         group = guess_group(sender)
-        base = _fix_greeting_case(_mock_base(c, sender, text, group))
+        base = _fix_greeting_case(_about_time(availability, sender, group)
+                                  if availability and c.category in ("commitment", "meeting_confirmation", "general")
+                                  else _mock_base(c, sender, text, group))
         draft = _apply_tone(base, tone, sender, group)
         confidence = {"auto": "high", "ask": "medium", "never": "low"}[c.bucket]
         if c.category in ("emotional", "general"):
@@ -324,7 +352,8 @@ class ClaudeDrafter:
         self.learned_source = None  # set by the app: () -> recent learned examples, newest first
 
     def draft(self, *, channel: str, sender: str, text: str, tone: str = "default", previous_draft: str | None = None,
-              history: list | None = None, about: str = "", instruction: str = "") -> Draft:
+              history: list | None = None, about: str = "", instruction: str = "",
+              availability: Availability | None = None) -> Draft:
         profile, rules = load_profile(), load_rules()
         learned = self.learned_source() if self.learned_source else []
         group = guess_group(sender)
@@ -332,7 +361,7 @@ class ClaudeDrafter:
             model=self.model,
             max_tokens=4096,  # room for thinking plus the JSON draft
             system=build_system_prompt(profile, rules, learned),
-            messages=[{"role": "user", "content": build_user_prompt(channel, sender, text, group, tone, previous_draft, history, about, instruction)}],
+            messages=[{"role": "user", "content": build_user_prompt(channel, sender, text, group, tone, previous_draft, history, about, instruction, availability)}],
             # Short replies: low effort keeps it quick and cheap.
             output_config={"effort": "low", "format": {"type": "json_schema", "schema": DRAFT_SCHEMA}},
         )
@@ -344,14 +373,14 @@ class ClaudeDrafter:
                 resp = self.client.messages.create(**kwargs)
         except self.anthropic.APIError as e:
             log.error("Claude API error (%s). Falling back to the mock draft for this message.", e)
-            return self._fallback(channel, sender, text, tone, previous_draft, "Claude was unavailable; template draft.", instruction)
+            return self._fallback(channel, sender, text, tone, previous_draft, "Claude was unavailable; template draft.", instruction, availability)
 
         if resp.stop_reason == "refusal":
             log.warning("Claude declined to draft (stop_details=%s). Using a template draft.", resp.stop_details)
-            return self._fallback(channel, sender, text, tone, previous_draft, "Couldn't draft this one automatically.", instruction)
+            return self._fallback(channel, sender, text, tone, previous_draft, "Couldn't draft this one automatically.", instruction, availability)
         if resp.stop_reason != "end_turn":  # e.g. schema_enforcement_failed or max_tokens: the JSON can't be trusted
             log.error("Claude stopped early (stop_reason=%s). Using a template draft.", resp.stop_reason)
-            return self._fallback(channel, sender, text, tone, previous_draft, "Couldn't parse the AI draft.", instruction)
+            return self._fallback(channel, sender, text, tone, previous_draft, "Couldn't parse the AI draft.", instruction, availability)
 
         try:
             raw = [b.text for b in resp.content if b.type == "text"][-1]  # the JSON is the last text block
@@ -364,19 +393,20 @@ class ClaudeDrafter:
             )
         except (IndexError, KeyError, ValueError, AttributeError) as e:
             log.error("Couldn't parse Claude's output (%s, stop_reason=%s). Using a template draft.", e, resp.stop_reason)
-            return self._fallback(channel, sender, text, tone, previous_draft, "Couldn't parse the AI draft.", instruction)
-        return enforce_floor(out, text, sender, channel=channel, tone=tone, previous_draft=previous_draft)
+            return self._fallback(channel, sender, text, tone, previous_draft, "Couldn't parse the AI draft.", instruction, availability)
+        return enforce_floor(out, text, sender, channel=channel, tone=tone, previous_draft=previous_draft,
+                             availability=availability)
 
-    def _fallback(self, channel, sender, text, tone, previous_draft, note, instruction="") -> Draft:
+    def _fallback(self, channel, sender, text, tone, previous_draft, note, instruction="", availability=None) -> Draft:
         d = self.mock.draft(channel=channel, sender=sender, text=text, tone=tone, previous_draft=previous_draft,
-                            instruction=instruction)
+                            instruction=instruction, availability=availability)
         d.confidence = "low"
         d.reason = f"{d.reason} ({note})"
         return d
 
 
 def enforce_floor(d: Draft, text: str, sender: str, *, channel: str = "", tone: str = "default",
-                  previous_draft: str | None = None) -> Draft:
+                  previous_draft: str | None = None, availability: Availability | None = None) -> Draft:
     """Safety floor for Claude drafts.
 
     1. Label: the rule-based classifier is a floor. Claude can make a label stricter, never looser.
@@ -391,9 +421,12 @@ def enforce_floor(d: Draft, text: str, sender: str, *, channel: str = "", tone: 
         d.bucket = stricter(d.bucket, "ask")
 
     broken = violations(d.draft, c)
+    if not broken and availability and availability.clash and _hits(AGREE_COMMITMENT, " ".join(d.draft.lower().split())):
+        broken = ["agrees to a time when you're busy"]
     if broken:
         log.warning("Claude draft broke a hard rule (%s); replacing it with a safe template.", ", ".join(broken))
-        safe = MockDrafter().draft(channel=channel, sender=sender, text=text, tone=tone, previous_draft=previous_draft)
+        safe = MockDrafter().draft(channel=channel, sender=sender, text=text, tone=tone, previous_draft=previous_draft,
+                                  availability=availability)
         d.draft = safe.draft
         d.bucket = stricter(d.bucket, safe.bucket)
         d.confidence = "low"

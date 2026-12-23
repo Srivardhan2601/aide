@@ -92,7 +92,7 @@ def reject(approval_id: int, s: Svc):
 
 
 def _redraft(s, r, **kw):
-    return s.drafter.draft(channel=r["channel"], sender=r["sender"], text=r["original"], previous_draft=r["draft"],
+    return s.draft(channel=r["channel"], sender=r["sender"], text=r["original"], previous_draft=r["draft"],
                            history=s.db.conversation(r["channel"], r["sender"], before_message_id=r["message_id"]),
                            about=s.notes_for(r["sender"]), **kw)
 

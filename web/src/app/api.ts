@@ -6,16 +6,19 @@ export type Approval = {
   bucket: Bucket; bucketLabel: string; reason: string; confidence: string; urgent: boolean;
   status: "pending" | "sending" | "sent" | "rejected"; sendAt: string | null; createdAt: string;
   snoozeUntil: string | null; autoSent: boolean;
+  /** Approving really sends it. If false (a pasted message), you send it yourself. */
+  delivers: boolean;
 };
 export type Deadline = {
   id: number; title: string; kind: string; kindLabel: string; dueDate: string; dueTime: string | null;
-  source: string; sender: string | null; channel: string | null; done: boolean;
+  source: string; sender: string | null; channel: string | null; done: boolean; onCalendar: boolean;
 };
-export type StudyItem = { minutes: number; done: boolean; subject?: string; [k: string]: unknown };
+export type StudyItem = { minutes: number; done: boolean; subject?: string; at?: string | null; [k: string]: unknown };
 export type Brief = {
   date: string; headline: string; pending: number; snoozed: number; urgent: Approval[];
   overdue: Deadline[]; today: Deadline[]; tomorrow: Deadline[]; thisWeek: Deadline[];
   study: StudyItem[]; foodOpen: number; handledYesterday: number;
+  calendar: { title: string; allDay: boolean; start: string; end: string }[]; googleProblem: string | null;
   quiet: { active: boolean; until: string | null; allow: string[] };
 };
 export type Stats = { handledToday: number; pending: number; timeSavedMinutes: number; streakDays: number; timeSavedWeek: number[] };
@@ -29,6 +32,9 @@ export type PhoneAccess = {
   state: "missing" | "signed_out" | "off" | "on" | "error"; host: string | null; detail: string; url: string | null;
   devices: { id: string; name: string; created: string }[]; problem?: string; problemUrl?: string | null;
 };
+export type GoogleStatus = { client: boolean; waiting: boolean; gmail: boolean; calendar: boolean; problem: string | null };
+export type CalendarInfo = { connected: boolean; checked: boolean; hours: { start: string; end: string } };
+export type CalendarPreview = { title: string; when: string; allDay: boolean; blocks: boolean; overlaps: string[] };
 export type Capture = { kind: "deadline"; deadline: Deadline } | { kind: "food"; order: unknown } | { kind: "note" };
 
 export class ApiError extends Error {
@@ -41,13 +47,13 @@ const CANT_REACH = location.protocol === "https:"
   ? "Can't reach your laptop. Check that it's awake and that Tailscale is connected on this phone."
   : "Can't reach Aide. Is it running on this computer?";
 
-async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function call<T>(method: string, path: string, body?: unknown | Blob): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {
       method,
       headers: body === undefined ? undefined : { "Content-Type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : body instanceof Blob ? body : JSON.stringify(body),
     });
   } catch {
     throw new ApiError(0, CANT_REACH);
@@ -97,6 +103,15 @@ export const api = {
   phoneOff: () => call<PhoneAccess>("POST", "/phone/off"),
   phoneCode: () => call<{ pin: string; expires: string }>("POST", "/phone/code"),
   removePhone: (id: string) => call<void>("DELETE", `/phone/devices/${id}`),
+  google: () => call<GoogleStatus>("GET", "/google"),
+  googleClient: (file: Blob) => call<GoogleStatus>("POST", "/google/client", file),
+  googleConnect: () => call<GoogleStatus>("POST", "/google/connect"),
+  googleCheck: () => call<GoogleStatus>("POST", "/google/check"),
+  googleDisconnect: () => call<GoogleStatus>("POST", "/google/disconnect"),
+  calendar: () => call<CalendarInfo>("GET", "/calendar"),
+  setHours: (h: { start: string; end: string }) => call<CalendarInfo>("PUT", "/calendar/hours", h),
+  calendarPreview: (id: number, minutes: number) => call<CalendarPreview>("GET", `/calendar/preview?deadlineId=${id}&minutes=${minutes}`),
+  addToCalendar: (deadlineId: number, minutes: number) => call<Deadline>("POST", "/calendar/events", { deadlineId, minutes }),
   pushKey: () => call<{ publicKey: string }>("GET", "/push"),
   pushSubscribe: (s: { endpoint: string; keys: { p256dh: string; auth: string } }) => call<void>("POST", "/push/subscribe", s),
   pushUnsubscribe: (endpoint: string) => call<void>("POST", "/push/unsubscribe", { endpoint }),
