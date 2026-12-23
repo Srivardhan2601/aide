@@ -33,14 +33,15 @@ function Has-Winget { return [bool](Get-Command winget -ErrorAction SilentlyCont
 
 # Finds a real Python 3.12+ (not the Microsoft Store placeholder). Returns the command to run it, or $null.
 function Find-Python {
-    $candidates = @(@('py', '-3.13'), @('py', '-3.12'), @('python'), @('python3'))
+    $candidates = @(@('py', '-3.13'), @('py', '-3.12'), @('py', '-3'), @('python'), @('python3'))
     foreach ($c in $candidates) {
         if (-not (Get-Command $c[0] -ErrorAction SilentlyContinue)) { continue }
         $rest = @($c | Select-Object -Skip 1)
         try {
-            $v = & $c[0] @rest -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>$null
+            # No double quotes in the code: Windows PowerShell 5.1 strips them before Python sees it.
+            $v = & $c[0] @rest -c 'import sys; print(sys.version_info[0] * 100 + sys.version_info[1])' 2>$null
         } catch { continue }
-        if ($LASTEXITCODE -eq 0 -and $v -match '^3\.(\d+)$' -and [int]$Matches[1] -ge 12) { return , $c }
+        if ($LASTEXITCODE -eq 0 -and $v -match '^\d+$' -and [int]$v -ge 312) { return , $c }
     }
     return $null
 }
@@ -134,12 +135,12 @@ try {
     $wantWeb = File-Hash @((Join-Path $Web 'package-lock.json'))
     if (-not (Test-Path $stampWeb) -or (Get-Content $stampWeb) -ne $wantWeb) {
         Note 'Installing app packages...'
-        npm ci --no-audit --no-fund --loglevel=error
+        npm.cmd ci --no-audit --no-fund --loglevel=error
         if ($LASTEXITCODE) { Fail 'Installing the app packages failed (see above).' }
         Set-Content $stampWeb $wantWeb
     }
     Note 'Building the app...'
-    npm run build --silent
+    npm.cmd run build --silent
     if ($LASTEXITCODE) { Fail 'Building the app failed (see above).' }
 } finally { Pop-Location }
 Ok 'App built.'
