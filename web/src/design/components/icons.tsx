@@ -1,5 +1,8 @@
 // A small inline icon set (24px grid, stroke icons). Decorative by default; pass `label` to announce it.
 const PATHS = {
+  home: "M4 11 12 4l8 7v9h-5v-6H9v6H4v-9Z",
+  sliders: "M4 7h9m5 0h2M4 17h2m5 0h9M15.5 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Zm-7 10a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z",
+  trash: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13",
   mic: "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Zm-7 9a7 7 0 0 0 14 0M12 19v3",
   check: "m5 12 5 5 9-10",
   undo: "M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3",
@@ -16,6 +19,7 @@ const PATHS = {
   pencil: "m4 20 4-1 11-11-3-3L5 16l-1 4Z",
   ball: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM7 5.5c2.5 3.5 2.5 9.5 0 13M17 5.5c-2.5 3.5-2.5 9.5 0 13",
   stumps: "M7 6v15M12 6v15M17 6v15M6 5h5m2 0h5",
+  refresh: "M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7",
 } as const;
 
 export type IconName = keyof typeof PATHS;

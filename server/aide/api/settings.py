@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 from datetime import datetime
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
@@ -13,6 +14,7 @@ from ..db.store import iso, utcnow
 from .. import services
 from ..services import Services, clean_list, norm
 from .deps import LaptopOnly, Svc, not_found
+from .schemas import Activity, AutoSend, Health, Learned, Profile, Rules
 
 log = logging.getLogger("aide.settings")
 router = APIRouter(prefix="/api")
@@ -20,7 +22,7 @@ router = APIRouter(prefix="/api")
 BACKUP_VERSION = 1
 BACKUP_TABLES = ["messages", "approvals", "sent", "daily_stats", "learned_examples", "food_orders", "deadlines",
                  "gmail_links", "kv", "study_subjects", "study_sessions", "people"]
-PRIVATE_KV = {"pair_pin", "devices"}  # device pairing secrets never leave this computer
+PRIVATE_KV = {"pair_pin", "devices", "phone_host", "push_keys", "push_subs"}  # never leave this computer
 CONFIG_FILES = ["style_profile.json", "rules.json", "food_profile.json"]
 
 
@@ -43,9 +45,10 @@ class AutoSendIn(BaseModel):
 
 
 @router.get("/health")
-def health(s: Svc):
-    return {"ok": True, "drafter": s.drafter.kind, "model": s.settings.model if s.drafter.kind == "claude" else None,
-            "gmail": s.gmail is not None, "undoSeconds": s.settings.undo_seconds}
+def health(s: Svc, request: Request) -> Health:
+    return {"ok": True, "app": "aide2", "pid": os.getpid(), "drafter": s.drafter.kind,
+            "model": s.settings.model if s.drafter.kind == "claude" else None, "gmail": s.gmail is not None,
+            "undoSeconds": s.settings.undo_seconds, "laptop": not request.state.remote}
 
 
 @router.get("/sent")
@@ -54,7 +57,7 @@ def list_sent(s: Svc):
 
 
 @router.get("/activity")
-def activity(s: Svc, limit: int = Query(default=100, ge=1, le=500)):
+def activity(s: Svc, limit: int = Query(default=100, ge=1, le=500)) -> list[Activity]:
     """Replies that were sent or skipped, newest first."""
     return [{
         "id": r["id"], "channel": r["channel"], "from": r["sender"],
@@ -66,7 +69,7 @@ def activity(s: Svc, limit: int = Query(default=100, ge=1, le=500)):
 
 
 @router.get("/learned")
-def learned(s: Svc):
+def learned(s: Svc) -> list[Learned]:
     return [{"id": r["id"], "from": r["sender"], "channel": r["channel"], "group": r["group_name"],
              "message": r["message"], "aiDraft": r["ai_draft"], "reply": r["reply"], "at": r["created_at"]}
             for r in s.db.list_learned()]
@@ -91,12 +94,12 @@ def profile_json(s: Services, p: dict) -> dict:
 
 
 @router.get("/profile")
-def get_profile(s: Svc):
+def get_profile(s: Svc) -> Profile:
     return profile_json(s, load_profile())
 
 
 @router.patch("/profile")
-def patch_profile(body: ProfileIn, s: Svc):
+def patch_profile(body: ProfileIn, s: Svc) -> Profile:
     p = load_profile()
     for key, value in (("form_of_address", body.form_of_address), ("availability", body.availability)):
         if value is not None:
@@ -111,12 +114,12 @@ def rules_json(r: dict) -> dict:
 
 
 @router.get("/rules")
-def get_rules():
+def get_rules() -> Rules:
     return rules_json(load_rules())
 
 
 @router.put("/rules")
-def put_rules(body: RulesIn):
+def put_rules(body: RulesIn) -> Rules:
     """Edit what each bucket covers. These guide Claude's labels; the safety rules
     (money, deadlines, personal info) are enforced in code and always apply."""
     r = load_rules()
@@ -133,12 +136,12 @@ def autosend_json(s: Services) -> dict:
 
 
 @router.get("/autosend")
-def get_autosend(s: Svc):
+def get_autosend(s: Svc) -> AutoSend:
     return autosend_json(s)
 
 
 @router.put("/autosend", dependencies=[LaptopOnly])
-def put_autosend(body: AutoSendIn, s: Svc):
+def put_autosend(body: AutoSendIn, s: Svc) -> AutoSend:
     a = s.autosend()
     if body.enabled is not None:
         a["enabled"] = body.enabled

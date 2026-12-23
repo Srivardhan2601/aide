@@ -18,9 +18,11 @@ log = logging.getLogger("aide.send")
 def send_reply(db: DB, *, approval_id: int, channel: str, recipient: str, text: str, gmail=None) -> str:
     """Deliver an approved reply. Returns the transport used. Raises if a real send fails,
     so the caller can put the reply back in the queue instead of losing it."""
-    if channel == "gmail" and gmail is not None:
+    if channel == "gmail":
         link = db.gmail_link_for_approval(approval_id)
         if link is not None:
+            if gmail is None:  # a real email: put it back in the queue rather than call it sent
+                raise RuntimeError("Gmail isn't connected")
             gmail_id = gmail.send_reply(link, text)
             db.record_sent(approval_id, channel, link["reply_to"], text, "gmail")
             log.info("[GMAIL] Sent approval %s to %s (gmail id %s)", approval_id, link["reply_to"], gmail_id)

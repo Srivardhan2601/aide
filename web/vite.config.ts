@@ -5,7 +5,7 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
-    proxy: { "/api": "http://127.0.0.1:8000" }, // the Aide 2 server, from phase 2
+    proxy: { "/api": "http://127.0.0.1:8000" }, // the Aide 2 server
   },
-  test: { environment: "jsdom" },
+  test: { environment: "jsdom", include: ["src/**/*.test.{ts,tsx}"] },
 });

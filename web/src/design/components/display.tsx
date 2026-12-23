@@ -6,7 +6,7 @@ export function Card({ seam, className = "", ...rest }: HTMLAttributes<HTMLEleme
   return <section className={`card ${seam ? "card-seam" : ""} ${className}`} {...rest} />;
 }
 
-type Tone = "neutral" | "pitch" | "ball" | "willow" | "success" | "warn";
+type Tone = "neutral" | "outfield" | "ball" | "willow" | "success" | "warn";
 
 export function Badge({ tone = "neutral", icon, children }: { tone?: Tone; icon?: IconName; children: ReactNode }) {
   return (

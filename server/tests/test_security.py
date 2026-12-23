@@ -3,7 +3,6 @@
 
 import json
 import pytest
-from aide.api.security import allowed_host
 EVIL = {"Origin": "https://evil.example"}
 
 

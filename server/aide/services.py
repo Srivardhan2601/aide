@@ -12,16 +12,20 @@ import threading
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+from .channels import gmail as gmail_mod
 from .config import BUCKET_LABELS, DATA_DIR, Settings, load_json
 from .core import deadlines as deadlines_mod
 from .core import food, planner
 from .core.classifier import guess_group
 from .core.drafter import get_drafter
 from .db.store import DB, iso, parse_iso, utcnow
+from .devices import Devices
+from .push import Push
 
 log = logging.getLogger("aide")
 
 URGENT = re.compile(r"\b(urgent|asap|emergency|immediately|right now|hospital|accident|call me)\b", re.I)
+GMAIL_EXPIRED = "Your Gmail sign-in has expired. Sign in again."
 AUTOSEND_DEFAULTS = {"enabled": False, "daily_cap": 10}
 FOOD_DEFAULTS = {"area": "", "diet": "no preference", "spice": "medium", "budget_cap": 500,
                  "preferred_app": "swiggy", "favorites": [], "avoid": [], "notes": ""}
@@ -91,8 +95,13 @@ class Services:
     def __init__(self, settings: Settings, drafter=None, gmail=None):
         self.settings = settings
         self.db = DB(settings.db_path)
+        self.devices = Devices(self.db)
+        self.push = Push(self.db)
         self.drafter = drafter or get_drafter(settings.model, settings.fallbacks)
         self.gmail = gmail
+        self.gmail_problem = ""                # the last thing that went wrong, in plain words
+        self.gmail_checked: str | None = None  # when the inbox was last read
+        self.gmail_signing_in = False
         # Recent replies you edited become examples of your voice for future drafts.
         self.drafter.learned_source = lambda: self.db.list_learned(limit=8)
         self.poll_lock = threading.Lock()  # one inbox check at a time, so an email is never queued twice
@@ -168,11 +177,37 @@ class Services:
                 self.db.update_approval(r["id"], status="pending", send_at=None)
         return n
 
+    def connect_gmail(self) -> None:
+        """Use the saved Google sign-in, if there is one."""
+        try:
+            self.gmail = gmail_mod.connect()
+            self.gmail_problem = ""
+        except gmail_mod.SignInExpired:
+            self.gmail, self.gmail_problem = None, GMAIL_EXPIRED
+            log.warning("Gmail sign-in has expired. Sign in again from Setup.")
+        except Exception:  # noqa: BLE001 - e.g. no internet at start-up; Aide still has to open
+            self.gmail, self.gmail_problem = None, "Couldn't reach Google. Check your internet, then try again."
+            log.exception("Couldn't connect Gmail.")
+
+    def check_gmail(self) -> int:
+        """One inbox check that remembers how it went, for Setup to show."""
+        if self.gmail is None:
+            return 0
+        try:
+            n = self.poll_gmail()
+        except Exception as e:  # noqa: BLE001 - a network blip shouldn't stop the app
+            expired = type(e).__name__ == "RefreshError"
+            self.gmail_problem = GMAIL_EXPIRED if expired else "The last Gmail check failed. Aide will try again in a minute."
+            log.exception("Gmail check failed; will retry.")
+            return 0
+        self.gmail_problem, self.gmail_checked = "", iso(utcnow())
+        return n
+
     def poll_gmail(self) -> int:
         """Queue new unread inbox mail. Returns how many emails were queued."""
         if self.gmail is None:
             return 0
-        n = 0
+        new = []
         with self.poll_lock:
             for e in self.gmail.fetch_new(self.db.gmail_seen):
                 if self.db.gmail_seen(e.gmail_id):
@@ -181,8 +216,23 @@ class Services:
                 self.db.add_gmail_link(self.db.get_approval(aid)["message_id"], gmail_id=e.gmail_id, thread_id=e.thread_id,
                                        reply_to=e.reply_to, subject=e.subject, rfc_message_id=e.rfc_message_id,
                                        references_hdr=e.references)
-                n += 1
-        return n
+                new.append(aid)
+        self.notify_new(new)
+        return len(new)
+
+    def notify_new(self, approval_ids: list[int]) -> int:
+        """Tell your devices about replies that need you. Quiet mode lets only urgent ones through."""
+        quiet = self.quiet_state()
+        rows = [r for r in map(self.db.get_approval, approval_ids)
+                if r and r["status"] == "pending" and r["bucket"] != "never"]
+        urgent = [r for r in rows if is_urgent(r["sender"], r["original"], quiet["allow"])]
+        show = urgent if quiet["active"] else rows
+        if not show:
+            return 0
+        if len(show) > 1:
+            return self.push.send(f"{len(show)} replies to review", ", ".join(dict.fromkeys(r["sender"] for r in show))[:120])
+        r = show[0]
+        return self.push.send(r["sender"], "Urgent: a reply is ready to review." if urgent else "A reply is ready to review.")
 
     # ----- quiet mode --------------------------------------------------------
     def quiet_state(self) -> dict:

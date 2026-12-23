@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -31,7 +32,7 @@ class Settings:
     model: str = DEFAULT_MODEL
     # Server-side refusal fallbacks ("default" or "off"). See drafter.py.
     fallbacks: str = "default"
-    # Gmail: off unless AIDE_GMAIL=on (phase 2 replaces this with the Setup screen).
+    # Use Gmail if you have connected it in Setup. AIDE_GMAIL=off ignores it.
     gmail: bool = False
     gmail_poll_seconds: float = 60.0
     port: int = 8000
@@ -48,10 +49,13 @@ class Settings:
             undo_seconds=float(os.environ.get("AIDE_UNDO_SECONDS", "5")),
             model=os.environ.get("AIDE_MODEL", DEFAULT_MODEL),
             fallbacks=os.environ.get("AIDE_FALLBACKS", "default"),
-            gmail=os.environ.get("AIDE_GMAIL", "off").lower() in ("on", "1", "true", "yes"),
+            gmail=os.environ.get("AIDE_GMAIL", "on").lower() not in ("off", "0", "false", "no"),
             gmail_poll_seconds=float(os.environ.get("AIDE_GMAIL_POLL_SECONDS", "60")),
             port=int(os.environ.get("AIDE_PORT", "8000")),
         )
+
+
+_seeding = threading.Lock()
 
 
 def config_dir() -> Path:
@@ -61,8 +65,12 @@ def config_dir() -> Path:
     if override:
         return Path(override)
     mine = DATA_DIR / "config"
-    if not mine.is_dir():
-        shutil.copytree(CONFIG_DIR, mine)
+    with _seeding:  # the app's first requests arrive together; only one may create it
+        if not mine.is_dir():
+            part = mine.with_name("config.part")  # renamed when complete, so a crash can't leave half of it
+            shutil.rmtree(part, ignore_errors=True)
+            shutil.copytree(CONFIG_DIR, part)
+            part.rename(mine)
     return mine
 
 
