@@ -15,6 +15,7 @@ from pathlib import Path
 from .config import BUCKET_LABELS, DATA_DIR, Settings, load_json
 from .core import deadlines as deadlines_mod
 from .channels import google
+from .channels import telegram as tg
 from .channels.calendar import DAYS_AHEAD, Calendar
 from .channels.gmail import Gmail
 from .core import availability, food, planner
@@ -103,7 +104,10 @@ class Services:
         self.gmail = gmail
         self.calendar = calendar
         self.calendar_lock = threading.Lock()  # one "add to calendar" at a time
+        self.telegram = tg.Telegram(self.db)
         self.google = google.SignIn(self.connect_google)
+        self.telegram_problem: str | None = None
+        self.telegram_lock = threading.Lock()  # one check at a time, so a message is never queued twice
         self.google_problem: str | None = None  # what's wrong with the connection, in plain words
         # Recent replies you edited become examples of your voice for future drafts.
         self.drafter.learned_source = lambda: self.db.list_learned(limit=8)
@@ -115,7 +119,8 @@ class Services:
 
     def aj(self, r) -> dict:
         # delivers: approving really sends it. Otherwise (a pasted message) you send it yourself.
-        return {**approval_json(r, self.quiet_allow()), "delivers": self.db.gmail_link_for_approval(r["id"]) is not None}
+        return {**approval_json(r, self.quiet_allow()), "delivers": (self.db.gmail_link_for_approval(r["id"])
+                                                                      or self.db.telegram_link_for_approval(r["id"])) is not None}
 
     def draft(self, *, sender: str, text: str, **kw):
         """Every draft goes through here. If they're asking for your time, it uses your calendar, and then
@@ -137,11 +142,11 @@ class Services:
                     else "Asks for your time. Checked against your calendar.")
         return d
 
-    def ingest(self, channel: str, sender: str, text: str) -> int:
+    def ingest(self, channel: str, sender: str, text: str, history: list[dict] | None = None) -> int:
         """Store an incoming message, draft a reply and queue it. Returns the approval id."""
         db = self.db
         msg_id = db.add_message(channel, sender, text)
-        history = db.conversation(channel, sender, before_message_id=msg_id)
+        history = history or db.conversation(channel, sender, before_message_id=msg_id)
         d = self.draft(channel=channel, sender=sender, text=text, history=history, about=self.notes_for(sender))
         # Every message lands in the approval queue unless auto-send is on and it's one of the safest.
         aid = db.add_approval(message_id=msg_id, channel=channel, sender=sender, original=text, draft=d.draft,
@@ -189,7 +194,7 @@ class Services:
                 continue  # undone or re-approved in the meantime
             try:
                 send_reply(self.db, approval_id=r["id"], channel=r["channel"], recipient=r["sender"], text=r["draft"],
-                           gmail=self.gmail)
+                           gmail=self.gmail, telegram=self.telegram)
                 self.db.bump_stat("handled")
                 try:
                     self.learn_from(r)
@@ -199,8 +204,8 @@ class Services:
             except Exception as e:  # noqa: BLE001 - never lose a reply silently
                 log.exception("Sending approval %s failed; returning it to pending.", r["id"])
                 self.db.update_approval(r["id"], status="pending", send_at=None, reason="Not sent. " + (
-                    google.explain(e) or (str(e) + "." if isinstance(e, RuntimeError) else "Couldn't reach Gmail."))
-                    + " Approve again to retry.")
+                    (tg if r["channel"] == "telegram" else google).explain(e)
+                    or (str(e) + "." if isinstance(e, RuntimeError) else "The connection dropped. Approve again to retry.")))
         return n
 
     def poll_gmail(self) -> int:
@@ -219,6 +224,47 @@ class Services:
                 new.append(aid)
         self.notify_new(new)
         return len(new)
+
+    def check_telegram(self) -> int:
+        """One round: queue new Telegram messages, and withdraw drafts you no longer need. Never raises."""
+        if not self.telegram.connected:
+            return 0
+        new = []
+        try:
+            with self.telegram_lock:
+                bursts, answered = self.telegram.fetch()
+                for chat_id, my_id in answered.items():
+                    for r in self.db.telegram_pending(chat_id):
+                        if r["last_id"] < my_id:
+                            self.db.update_approval(r["id"], where_status=("pending",), status="rejected",
+                                                    reason="You answered in Telegram.")
+                for b in bursts:
+                    if not self.db.telegram_seen(b.chat_id, b.last_id):
+                        new.append(self._queue_burst(b))
+                    self.telegram.done(b)
+            self.telegram_problem = None
+        except Exception as e:  # noqa: BLE001 - offline or signed out: try again next time
+            self.telegram_problem = tg.explain(e)
+            log.warning("Telegram check didn't work (%s); will retry.", type(e).__name__)
+        self.notify_new(new)
+        return len(new)
+
+    def _queue_burst(self, b) -> int:
+        """If they wrote again before you got to the last draft, one new draft answers everything."""
+        waiting = self.db.telegram_pending(b.chat_id)
+        text = "\n".join([*(r["original"] for r in waiting), b.text])[-tg.MAX_TEXT:]
+        aid = self.ingest("telegram", b.name, text, history=b.history)
+        self.db.add_telegram_link(self.db.get_approval(aid)["message_id"], chat_id=b.chat_id, access_hash=b.access_hash,
+                                  last_id=b.last_id)
+        for r in waiting:
+            self.db.update_approval(r["id"], where_status=("pending",), status="rejected",
+                                    reason="They wrote again, so there's a newer draft.")
+        return aid
+
+    def problems(self) -> list[dict]:
+        """Connections that need you, for Home."""
+        return [{"title": f"{name} needs you", "text": text, "where": name}
+                for name, text in (("Google", self.google_problem), ("Telegram", self.telegram_problem)) if text]
 
     def notify_new(self, approval_ids: list[int]) -> int:
         """Tell your devices about replies that need you. Quiet mode lets only urgent ones through."""

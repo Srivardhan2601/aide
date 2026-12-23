@@ -26,7 +26,7 @@ SIGN_IN_SECONDS = 300
 EXPIRED = "Your Google sign-in has run out. Connect again to get email and calendar back."
 
 
-def _write_private(path, text: str) -> None:
+def write_private(path, text: str) -> None:
     SECRETS_DIR.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     tmp.write_text(text, encoding="utf-8")
@@ -44,7 +44,7 @@ def save_client(data: dict) -> None:
     ok = isinstance(c, dict) and all(isinstance(c.get(k), str) and c[k] for k in ("client_id", "client_secret"))
     if not ok or not c["client_id"].endswith(".apps.googleusercontent.com"):
         raise ValueError("That isn't the file from Google Cloud. Download the JSON for your Desktop app client.")
-    _write_private(CREDENTIALS_FILE, json.dumps({"installed": {
+    write_private(CREDENTIALS_FILE, json.dumps({"installed": {
         "client_id": c["client_id"], "client_secret": c["client_secret"], "redirect_uris": ["http://localhost"],
         "auth_uri": "https://accounts.google.com/o/oauth2/auth", "token_uri": "https://oauth2.googleapis.com/token"}}))
 
@@ -82,7 +82,7 @@ def sign_in():
                                   success_message="Done. You can close this tab and go back to Aide.")
     granted = creds.granted_scopes or creds.scopes
     data = {**json.loads(creds.to_json()), "scopes": granted.split() if isinstance(granted, str) else list(granted)}
-    _write_private(TOKEN_FILE, json.dumps(data))
+    write_private(TOKEN_FILE, json.dumps(data))
     return load()
 
 

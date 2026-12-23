@@ -62,6 +62,8 @@ Decisions:
 ### 4.1 Real chat apps
 - **Telegram: real.** Read and reply to your own chats through Telegram's official user API
   (Telethon, your own `api_id` from my.telegram.org). Same approval queue as Gmail.
+  Only one-to-one chats you switch on; no groups, channels, bots or Telegram's own login-code chat.
+  A burst of messages is one draft, and answering in Telegram yourself withdraws it.
 - **Gmail: real** (carried over).
 - **WhatsApp / Instagram: not possible honestly.** Their official APIs are for businesses, not personal
   accounts, and unofficial tools risk getting your account banned. They're removed from the app instead
@@ -140,7 +142,7 @@ replace it.
 | 2. Core app (server ✔, data import ✔, screens ✔, Setup screen ✔, install.cmd ✔; live Gmail test next) | Home, Approvals, Tasks, Settings, Setup screen on the new stack, Gmail working, **your Aide 1 data imported**, `install.cmd`. **Aide 2 replaces Aide 1 here** |
 | 3. Phone anywhere ✔ | Tailscale setup, device passes for every device, PWA |
 | 4. Google Calendar (built ✔; connect a real account next) | Read schedule, real availability, approved calendar adds |
-| 5. Telegram | Real chats through the shared channel interface |
+| 5. Telegram (built ✔; connect a real account next) | Real chats through the shared channel interface |
 | 6. Study help | Notes, quiz mode (typed + voice), weak-topic tracking |
 | 7. Carry the rest | Food, people notes, search, backup, talk mode |
 

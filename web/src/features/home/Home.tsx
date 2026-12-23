@@ -22,9 +22,9 @@ export function Home({ go }: { go: (r: "approvals" | "tasks" | "setup") => void 
         <h1>{b.headline}</h1>
       </header>
 
-      {b.googleProblem && (
-        <Card><h3>Google needs you</h3><p className="muted top-gap-sm">{b.googleProblem} On your laptop: Settings, then Google.</p></Card>
-      )}
+      {b.problems.map((p) => (
+        <Card key={p.title}><h3>{p.title}</h3><p className="muted top-gap-sm">{p.text} On your laptop: Settings, then {p.where}.</p></Card>
+      ))}
 
       <Scoreboard title="Today's innings" scores={[
         { label: "To review", value: String(b.pending), sub: b.snoozed ? `${b.snoozed} later` : undefined },

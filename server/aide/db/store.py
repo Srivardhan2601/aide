@@ -317,6 +317,30 @@ class DB:
                 "SELECT g.* FROM gmail_links g JOIN approvals a ON a.message_id = g.message_id WHERE a.id = ?",
                 (approval_id,)).fetchone()
 
+    # ----- telegram ---------------------------------------------------------
+    def telegram_seen(self, chat_id: int, last_id: int) -> bool:
+        with self.lock:
+            return self.conn.execute("SELECT 1 FROM telegram_links WHERE chat_id = ? AND last_id >= ?",
+                                     (chat_id, last_id)).fetchone() is not None
+
+    def add_telegram_link(self, message_id: int, *, chat_id: int, access_hash: int, last_id: int) -> None:
+        with self.lock:
+            self.conn.execute("INSERT INTO telegram_links (message_id, chat_id, access_hash, last_id) VALUES (?, ?, ?, ?)",
+                              (message_id, chat_id, access_hash, last_id))
+            self.conn.commit()
+
+    def telegram_link_for_approval(self, approval_id: int) -> sqlite3.Row | None:
+        with self.lock:
+            return self.conn.execute(
+                "SELECT t.* FROM telegram_links t JOIN approvals a ON a.message_id = t.message_id WHERE a.id = ?",
+                (approval_id,)).fetchone()
+
+    def telegram_pending(self, chat_id: int) -> list[sqlite3.Row]:
+        with self.lock:
+            return self.conn.execute(
+                "SELECT a.*, t.last_id FROM approvals a JOIN telegram_links t ON t.message_id = a.message_id "
+                "WHERE t.chat_id = ? AND a.status = 'pending' ORDER BY a.id", (chat_id,)).fetchall()
+
     # ----- stats ------------------------------------------------------------
     def bump_stat(self, column: str, day: str | None = None) -> None:
         assert column in ("handled", "rejected")

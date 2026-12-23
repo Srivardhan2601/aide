@@ -9,6 +9,7 @@ import { Pair } from "../features/phone/Pair";
 import { Phone } from "../features/phone/Phone";
 import { Settings } from "../features/settings/Settings";
 import { Setup } from "../features/setup/Setup";
+import { Telegram } from "../features/telegram/Telegram";
 import { Tasks } from "../features/tasks/Tasks";
 import { api, NEEDS_PAIRING } from "./api";
 import { TABS, useRoute, type Route } from "./router";
@@ -56,7 +57,7 @@ function Shell({ route, go }: { route: Exclude<Route, "design">; go: (r: Route) 
   useEffect(() => { window.scrollTo(0, 0); }, [route]);
 
   if (needsPairing) return <Pair onPaired={() => setNeedsPairing(false)} />;
-  const tab = route === "setup" || route === "phone" || route === "google" ? "settings" : route;
+  const tab = route === "setup" || route === "phone" || route === "google" || route === "telegram" ? "settings" : route;
   return (
     <div className="app">
       <div className="outfield-band" aria-hidden="true" />
@@ -65,6 +66,7 @@ function Shell({ route, go }: { route: Exclude<Route, "design">; go: (r: Route) 
         {route === "approvals" && <Approvals undoSeconds={undoSeconds} />}
         {route === "tasks" && <Tasks />}
         {route === "settings" && <Settings theme={theme} setTheme={setTheme} go={go} />}
+        {route === "telegram" && <Telegram back={() => go("settings")} />}
         {route === "google" && <Google back={() => go("settings")} />}
         {route === "phone" && <Phone back={() => go("settings")} />}
         {route === "setup" && <Setup back={() => go("settings")} />}

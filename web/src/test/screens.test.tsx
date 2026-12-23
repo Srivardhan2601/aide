@@ -6,6 +6,7 @@ import { Approvals } from "../features/approvals/Approvals";
 import { Google } from "../features/google/Google";
 import { Pair } from "../features/phone/Pair";
 import { Phone } from "../features/phone/Phone";
+import { Telegram } from "../features/telegram/Telegram";
 import { Setup } from "../features/setup/Setup";
 import { Tasks } from "../features/tasks/Tasks";
 
@@ -171,6 +172,38 @@ describe("Google", () => {
     routes = { "GET /google": () => status({ client: true, problem: "You cancelled on Google's page." }) };
     render(<Google back={() => {}} />);
     expect((await screen.findByRole("alert")).textContent).toContain("cancelled");
+  });
+});
+
+describe("Telegram", () => {
+  const status = (over = {}) => ({ app: true, connected: false, step: null, problem: null, ...over });
+
+  it("asks for the two-step password and clears it from the screen", async () => {
+    routes = {
+      "GET /telegram": () => status({ step: "password" }),
+      "POST /telegram/password": () => status({ step: "password", problem: "That password wasn't right. Try again." }),
+    };
+    render(<Telegram back={() => {}} />);
+    const box = await screen.findByLabelText("Your Telegram two-step password") as HTMLInputElement;
+    expect(box.type).toBe("password");
+    fireEvent.change(box, { target: { value: "hunter2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    await screen.findByRole("alert");
+    expect(box.value).toBe("");
+  });
+
+  it("no chat is on until you switch it on", async () => {
+    routes = {
+      "GET /telegram": () => status({ connected: true }),
+      "GET /telegram/chats": () => [{ id: "1", name: "Riya", on: false }, { id: "2", name: "Mom", on: false }],
+      "PUT /telegram/chats/1": () => ({ id: "1", on: true }),
+    };
+    render(<Telegram back={() => {}} />);
+    const riya = await screen.findByRole("switch", { name: "Riya" });
+    screen.getByText(/^0 on/);
+    fireEvent.click(riya);
+    await screen.findByText(/^1 on/);
+    expect(screen.getByRole("switch", { name: "Mom" }).getAttribute("aria-checked")).toBe("false");
   });
 });
 

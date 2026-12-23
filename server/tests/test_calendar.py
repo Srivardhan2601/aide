@@ -331,7 +331,7 @@ def test_an_expired_sign_in_is_shown_and_clears(cal):
     from google.auth.exceptions import RefreshError
     cal.fake.fail = RefreshError("invalid_grant")
     cal.svc.check_google(force=True)
-    assert "run out" in cal.get("/api/brief").json()["googleProblem"]
+    assert "run out" in cal.get("/api/brief").json()["problems"][0]["text"]
     cal.fake.fail = http_error(403, '{"error": {"message": "Calendar API has not been used in project 1", "errors": []}}')
     cal.svc.check_google(force=True)
     assert "Calendar API is off" in cal.svc.google_problem

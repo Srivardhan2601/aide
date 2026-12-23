@@ -18,11 +18,11 @@ export type Brief = {
   date: string; headline: string; pending: number; snoozed: number; urgent: Approval[];
   overdue: Deadline[]; today: Deadline[]; tomorrow: Deadline[]; thisWeek: Deadline[];
   study: StudyItem[]; foodOpen: number; handledYesterday: number;
-  calendar: { title: string; allDay: boolean; start: string; end: string }[]; googleProblem: string | null;
+  calendar: { title: string; allDay: boolean; start: string; end: string }[]; problems: { title: string; text: string; where: string }[];
   quiet: { active: boolean; until: string | null; allow: string[] };
 };
 export type Stats = { handledToday: number; pending: number; timeSavedMinutes: number; streakDays: number; timeSavedWeek: number[] };
-export type Health = { ok: boolean; drafter: string; model: string | null; gmail: boolean; undoSeconds: number; laptop: boolean };
+export type Health = { ok: boolean; drafter: string; model: string | null; gmail: boolean; telegram: boolean; undoSeconds: number; laptop: boolean };
 export type Profile = { name: string; formOfAddress: string; availability: string; needsConfirming: string[];
   exampleReplies: number; learnedReplies: number };
 export type AutoSend = { enabled: boolean; dailyCap: number; sentToday: number };
@@ -32,6 +32,8 @@ export type PhoneAccess = {
   state: "missing" | "signed_out" | "off" | "on" | "error"; host: string | null; detail: string; url: string | null;
   devices: { id: string; name: string; created: string }[]; problem?: string; problemUrl?: string | null;
 };
+export type TelegramStatus = { app: boolean; connected: boolean; step: "starting" | "qr" | "password" | null; problem: string | null };
+export type TelegramChat = { id: string; name: string; on: boolean };
 export type GoogleStatus = { client: boolean; waiting: boolean; gmail: boolean; calendar: boolean; problem: string | null };
 export type CalendarInfo = { connected: boolean; checked: boolean; hours: { start: string; end: string } };
 export type CalendarPreview = { title: string; when: string; allDay: boolean; blocks: boolean; overlaps: string[] };
@@ -103,6 +105,13 @@ export const api = {
   phoneOff: () => call<PhoneAccess>("POST", "/phone/off"),
   phoneCode: () => call<{ pin: string; expires: string }>("POST", "/phone/code"),
   removePhone: (id: string) => call<void>("DELETE", `/phone/devices/${id}`),
+  telegram: () => call<TelegramStatus>("GET", "/telegram"),
+  telegramApp: (apiId: string, apiHash: string) => call<TelegramStatus>("POST", "/telegram/app", { apiId, apiHash }),
+  telegramConnect: () => call<TelegramStatus>("POST", "/telegram/connect"),
+  telegramPassword: (password: string) => call<TelegramStatus>("POST", "/telegram/password", { password }),
+  telegramDisconnect: () => call<TelegramStatus>("POST", "/telegram/disconnect"),
+  telegramChats: () => call<TelegramChat[]>("GET", "/telegram/chats"),
+  telegramChoose: (id: string, on: boolean) => call<{ id: string; on: boolean }>("PUT", `/telegram/chats/${id}`, { on }),
   google: () => call<GoogleStatus>("GET", "/google"),
   googleClient: (file: Blob) => call<GoogleStatus>("POST", "/google/client", file),
   googleConnect: () => call<GoogleStatus>("POST", "/google/connect"),

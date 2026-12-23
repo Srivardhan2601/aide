@@ -51,6 +51,18 @@ def google_checks(s) -> list[dict]:
     return out
 
 
+def telegram_check(s) -> dict:
+    steps = ["Open Settings, Telegram on your laptop: it walks you through it."]
+    if not s.telegram.connected:
+        return _check("telegram", "Telegram", "todo", "Not connected. Aide can't see any of your chats.", steps)
+    if s.telegram_problem:
+        return _check("telegram", "Telegram", "todo", s.telegram_problem, steps)
+    n = len(s.telegram.chosen())
+    if not n:
+        return _check("telegram", "Telegram", "todo", "Connected, but no chats are switched on yet.", steps)
+    return _check("telegram", "Telegram", "ok", f"Connected. Helping with {n} {'chat' if n == 1 else 'chats'}.")
+
+
 def data_check(s) -> dict:
     n = s.db.conn.execute("SELECT COUNT(*) FROM approvals").fetchone()[0]
     learned = len(s.db.list_learned())
@@ -80,7 +92,7 @@ def setup(s: Svc, request: Request):
         claude_check(s),
         *google_checks(s),
         data_check(s),
-        _check("telegram", "Telegram", "later", "Comes in phase 5: your chats in the same approval queue."),
+        telegram_check(s),
         phone_check(s, request),
     ]
     ready = sum(c["status"] == "ok" for c in checks)

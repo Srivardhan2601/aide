@@ -33,6 +33,7 @@ class Settings:
     fallbacks: str = "default"
     # Use the saved Google sign-in (Settings, Google). Off here so tests never touch a real account.
     google: bool = False
+    telegram: bool = False  # likewise the saved Telegram sign-in
     gmail: bool = True  # AIDE_GMAIL=off keeps Gmail off even when signed in
     gmail_poll_seconds: float = 60.0
     port: int = 8000
@@ -50,6 +51,7 @@ class Settings:
             model=os.environ.get("AIDE_MODEL", DEFAULT_MODEL),
             fallbacks=os.environ.get("AIDE_FALLBACKS", "default"),
             google=True,
+            telegram=True,
             gmail=os.environ.get("AIDE_GMAIL", "on").lower() in ("on", "1", "true", "yes"),
             gmail_poll_seconds=float(os.environ.get("AIDE_GMAIL_POLL_SECONDS", "60")),
             port=int(os.environ.get("AIDE_PORT", "8000")),

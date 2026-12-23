@@ -6,7 +6,7 @@ import type { ThemeChoice } from "../../design/theme";
 import { Notifications } from "../phone/Notifications";
 
 export function Settings({ theme, setTheme, go }: {
-  theme: ThemeChoice; setTheme: (t: ThemeChoice) => void; go: (r: "setup" | "phone" | "google" | "design") => void;
+  theme: ThemeChoice; setTheme: (t: ThemeChoice) => void; go: (r: "setup" | "phone" | "google" | "telegram" | "design") => void;
 }) {
   const health = useLoad(api.health);
   const profile = useLoad(api.profile);
@@ -64,6 +64,15 @@ export function Settings({ theme, setTheme, go }: {
           <div className="row-between">
             <div><h3>Google</h3><p className="muted small">Gmail and Calendar.</p></div>
             <Button size="sm" onClick={() => go("google")}>Google</Button>
+          </div>
+        </Card>
+      )}
+
+      {h?.laptop && (
+        <Card>
+          <div className="row-between">
+            <div><h3>Telegram</h3><p className="muted small">{h.telegram ? "Connected. Pick which chats." : "Not connected."}</p></div>
+            <Button size="sm" onClick={() => go("telegram")}>Telegram</Button>
           </div>
         </Card>
       )}

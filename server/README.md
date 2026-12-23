@@ -11,6 +11,7 @@ aide/
   api/             one router per area (approvals, tasks, study, people, food, voice, settings) + security
   devices.py       paired phones: codes, passes, removal
   channels/google.py    the Google sign-in; channels/calendar.py  busy times, adding events
+  channels/telegram.py  your chosen Telegram chats
   tailscale.py     turns phone access on and off
   push.py          notifications
   channels/        where messages come from and replies go (Gmail now, Telegram in phase 5)

@@ -21,11 +21,9 @@ def test_missing_pieces_say_what_to_do(client):
     assert checks["gmail"]["status"] == "todo" and checks["gmail"]["steps"]
 
 
-def test_later_phases_are_not_counted_as_missing(client):
+def test_every_piece_counts_now(client):
     body = client.get("/api/setup").json()
-    later = [c for c in body["checks"] if c["status"] == "later"]
-    assert {c["id"] for c in later} == {"telegram"}
-    assert body["needed"] == len(body["checks"]) - len(later)
+    assert body["needed"] == len(body["checks"]) and "later" not in {c["status"] for c in body["checks"]}
 
 
 def test_data_check_sees_imported_replies(client):

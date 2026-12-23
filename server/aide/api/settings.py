@@ -20,8 +20,8 @@ router = APIRouter(prefix="/api")
 
 BACKUP_VERSION = 1
 BACKUP_TABLES = ["messages", "approvals", "sent", "daily_stats", "learned_examples", "food_orders", "deadlines",
-                 "gmail_links", "kv", "study_subjects", "study_sessions", "people"]
-PRIVATE_KV = {"pair_pin", "devices", "phone_host", "push_keys", "push_subs"}  # never leave this computer
+                 "gmail_links", "kv", "study_subjects", "study_sessions", "people", "telegram_links"]
+PRIVATE_KV = {"pair_pin", "devices", "phone_host", "push_keys", "push_subs", "telegram_chats"}  # never leave this computer
 CONFIG_FILES = ["style_profile.json", "rules.json", "food_profile.json"]
 
 
@@ -46,7 +46,7 @@ class AutoSendIn(BaseModel):
 @router.get("/health")
 def health(s: Svc, request: Request):
     return {"ok": True, "app": "aide2", "pid": os.getpid(), "drafter": s.drafter.kind, "model": s.settings.model if s.drafter.kind == "claude" else None,
-            "gmail": s.gmail is not None, "undoSeconds": s.settings.undo_seconds,
+            "gmail": s.gmail is not None, "telegram": s.telegram.connected, "undoSeconds": s.settings.undo_seconds,
             "laptop": not request.state.remote}
 
 

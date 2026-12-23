@@ -10,6 +10,7 @@ dependencies = [
     "httpx>=0.27",
     "google-api-python-client>=2.100",
     "google-auth-oauthlib>=1.2",
+    "telethon>=1.43,<2",  # Telegram, through its official API
     "segno>=1.6",        # QR code for opening Aide on your phone
     "pywebpush>=2.0",    # phone notifications
 ]
