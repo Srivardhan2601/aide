@@ -54,8 +54,16 @@ def gmail_step(s: Services) -> GmailSetup:
     return step("needs_signin", "Your sign-in file is saved. Now sign in to Google.")
 
 
+def data_step(s: Services) -> SetupStep:
+    with s.db.lock:
+        n, learned = s.db.conn.execute("SELECT (SELECT COUNT(*) FROM approvals), (SELECT COUNT(*) FROM learned_examples)").fetchone()
+    if n or learned:
+        return {"state": "done", "detail": f"Saved here: {n} {'reply' if n == 1 else 'replies'}, {learned} learned from your edits."}
+    return {"state": "todo", "detail": "Nothing from Aide 1 yet. That's fine if you're starting fresh."}
+
+
 def state(s: Services) -> Setup:
-    return {"claude": claude_step(s), "about": about_step(), "gmail": gmail_step(s)}
+    return {"claude": claude_step(s), "about": about_step(), "gmail": gmail_step(s), "data": data_step(s)}
 
 
 @router.get("")

@@ -1,14 +1,18 @@
 // Every call the app makes to the Aide server. Types come from the server itself (schema.ts).
 import type {
-  Activity, Approval, AutoSend, Brief, Deadline, Health, Learned, Profile, Quiet, Rules, Setup, SetupStep, Stats, Study,
+  Activity, Approval, AutoSend, Brief, Deadline, Health, Learned, PairingCode, PhoneAccess, Profile, Quiet, Rules, Setup, SetupStep, Stats, Study,
 } from "./schema";
 
 export class ApiError extends Error {
-  /** `status` is 0 when the server couldn't be reached at all. */
+  /** `status` is 0 when the server couldn't be reached at all, 401 when this phone isn't paired. */
   constructor(readonly status: number, message: string) {
     super(message);
   }
 }
+
+const CANT_REACH = location.protocol === "https:" // a phone, through Tailscale
+  ? "Can't reach your laptop. Check that it's awake and that Tailscale is connected on this phone."
+  : "Can't reach Aide. Is it running on your laptop?";
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response;
@@ -19,10 +23,12 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
-    throw new ApiError(0, "Can't reach Aide. Is it running on your laptop?");
+    throw new ApiError(0, CANT_REACH);
   }
   const data = res.status === 204 ? undefined : await res.json().catch(() => null);
   if (!res.ok) {
+    // Tailscale answers 502 by itself when the laptop is on but Aide isn't.
+    if (res.status === 502 && !data?.detail) throw new ApiError(502, "Your laptop is on, but Aide isn't running there.");
     // FastAPI sends a sentence for our own errors, and a list for badly formed input.
     throw new ApiError(res.status, typeof data?.detail === "string" ? data.detail : `Something went wrong (${res.status}).`);
   }
@@ -31,6 +37,9 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 
 export type NewDeadline = Pick<Deadline, "title" | "kind" | "dueDate" | "dueTime">;
 export type NewSubject = { name: string; examDate: string; topics: string[]; minutesPerTopic: number };
+
+export type Capture = { kind: "deadline"; deadline: Deadline } | { kind: "food" } | { kind: "note" };
+export type PushSubscriptionInfo = { endpoint: string; keys: { p256dh: string; auth: string } };
 
 export type Tone = "shorter" | "warmer" | "formal";
 
@@ -47,6 +56,8 @@ export const api = {
   revise: (id: number, instruction: string) => call<Approval>("POST", `/approvals/${id}/revise`, { instruction }),
   snooze: (id: number, until: Date) => call<Approval>("POST", `/approvals/${id}/snooze`, { until: until.toISOString() }),
   unsnooze: (id: number) => call<Approval>("POST", `/approvals/${id}/unsnooze`),
+  paste: (channel: string, from: string, text: string) => call<Approval>("POST", "/messages", { channel, from, text }),
+  capture: (text: string) => call<Capture>("POST", "/capture", { text }),
   activity: () => call<Activity[]>("GET", "/activity?limit=30"),
   brief: () => call<Brief>("GET", "/brief"),
   stats: () => call<Stats>("GET", "/stats"),
@@ -78,4 +89,14 @@ export const api = {
   gmailFile: (file: unknown) => call<Setup>("PUT", "/setup/gmail/file", { file }),
   gmailSignIn: () => call<Setup>("POST", "/setup/gmail/signin"),
   gmailDisconnect: () => call<Setup>("POST", "/setup/gmail/disconnect"),
+  pair: (pin: string) => call<{ paired: true }>("POST", "/pair", { pin }),
+  phone: () => call<PhoneAccess>("GET", "/phone"),
+  phoneOn: () => call<PhoneAccess>("POST", "/phone/on"),
+  phoneOff: () => call<PhoneAccess>("POST", "/phone/off"),
+  phoneCode: () => call<PairingCode>("POST", "/phone/code"),
+  removePhone: (id: string) => call<void>("DELETE", `/phone/devices/${id}`),
+  pushKey: () => call<{ publicKey: string }>("GET", "/push"),
+  pushSubscribe: (s: PushSubscriptionInfo) => call<void>("POST", "/push/subscribe", s),
+  pushUnsubscribe: (endpoint: string) => call<void>("POST", "/push/unsubscribe", { endpoint }),
+  pushTest: () => call<{ sent: number }>("POST", "/push/test"),
 };

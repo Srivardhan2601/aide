@@ -9,11 +9,11 @@ from pathlib import Path
 
 from fastapi import FastAPI
 
-from .api import approvals, settings, setup, study, tasks
+from .api import approvals, phone, settings, setup, study, tasks
 
 OUT = Path(__file__).resolve().parents[2] / "web" / "src" / "api" / "schema.ts"
-NAMES = ("Activity", "Approval", "AutoSend", "Brief", "Deadline", "ExamSuggestion", "GmailSetup", "Health", "Learned",
-         "Profile", "Quiet", "Rules", "Setup", "SetupStep", "Stats", "Study", "StudySession", "StudySettings", "Subject")
+NAMES = ("Activity", "Approval", "AutoSend", "Brief", "Deadline", "Device", "ExamSuggestion", "GmailSetup", "Health", "Learned",
+         "PairingCode", "PhoneAccess", "Profile", "Quiet", "Rules", "Setup", "SetupStep", "Stats", "Study", "StudySession", "StudySettings", "Subject")
 SIMPLE = {"string": "string", "integer": "number", "number": "number", "boolean": "boolean", "null": "null"}
 
 
@@ -32,7 +32,7 @@ def ts(schema: dict) -> str:
 
 def render() -> str:
     app = FastAPI()
-    for module in (approvals, tasks, study, settings, setup):
+    for module in (approvals, tasks, study, settings, setup, phone):
         app.include_router(module.router)
     schemas = app.openapi()["components"]["schemas"]
     out = ["// Generated from the server's OpenAPI schema by `python -m aide.export_types`. Don't edit by hand."]

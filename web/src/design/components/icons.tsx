@@ -19,6 +19,7 @@ const PATHS = {
   pencil: "m4 20 4-1 11-11-3-3L5 16l-1 4Z",
   ball: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM7 5.5c2.5 3.5 2.5 9.5 0 13M17 5.5c-2.5 3.5-2.5 9.5 0 13",
   stumps: "M7 6v15M12 6v15M17 6v15M6 5h5m2 0h5",
+  refresh: "M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7",
 } as const;
 
 export type IconName = keyof typeof PATHS;

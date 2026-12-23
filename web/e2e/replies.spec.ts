@@ -68,6 +68,16 @@ test("asking for a change rewrites the draft", async ({ page, request }) => {
   await expect(card(page, "Esha").getByLabel("Aide's draft")).toHaveValue(/look at it tonight/i);
 });
 
+test("a pasted message gets a draft", async ({ page }) => {
+  await page.goto("/approvals");
+  await page.getByRole("button", { name: "Paste a message" }).click();
+  await page.getByLabel("Who sent it").fill("Gita");
+  await page.getByLabel("Their message").fill("Are you coming tomorrow?");
+  await page.getByRole("button", { name: "Draft a reply" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(card(page, "Gita").getByLabel("Aide's draft")).not.toHaveValue("");
+});
+
 test("your typing survives the background refresh", async ({ page, request }) => {
   await message(request, "Farah");
   await page.goto("/approvals");

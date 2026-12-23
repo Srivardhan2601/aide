@@ -125,3 +125,9 @@ def test_first_requests_together_get_a_complete_config(tmp_path, monkeypatch):
         monkeypatch.setattr(config, "DATA_DIR", tmp_path / f"fresh{i}")
         with ThreadPoolExecutor(8) as pool:
             assert all(p["name"] for p in pool.map(lambda _: config.load_profile(), range(8)))
+
+
+def test_setup_sees_imported_replies(client):
+    assert client.get("/api/setup").json()["data"]["state"] == "todo"
+    client.post("/api/messages", json={"channel": "gmail", "from": "Riya", "text": "Are you coming tomorrow?"})
+    assert client.get("/api/setup").json()["data"]["state"] == "done"

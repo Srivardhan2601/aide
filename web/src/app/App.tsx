@@ -3,6 +3,8 @@ import { BallSpinner, Button, Card, EmptyState, Icon, Segmented, Toast, type Ico
 import { useTheme, type ThemeChoice } from "../design/theme";
 import { ApprovalsScreen } from "../features/approvals/ApprovalsScreen";
 import { HomeHero, HomeScreen } from "../features/home/HomeScreen";
+import { Pair } from "../features/phone/Pair";
+import { PhoneScreen } from "../features/phone/PhoneScreen";
 import { SettingsScreen } from "../features/settings/SettingsScreen";
 import { SetupScreen } from "../features/setup/SetupScreen";
 import { TasksScreen } from "../features/tasks/TasksScreen";
@@ -16,14 +18,16 @@ const TABS: { to: string; label: string; icon: IconName }[] = [
   { to: "/settings", label: "Settings", icon: "sliders" },
 ];
 
+const PARTS: Record<string, string> = { "/setup": "Setup", "/phone": "Phone" }; // opened from Settings
+
 export function App() {
   const path = usePath();
   const [theme, setTheme] = useTheme();
-  const { data, offline, notice, dismiss, refresh, actions } = useAide();
+  const { data, offline, unpaired, notice, dismiss, refresh, actions } = useAide();
   const waiting = data?.pending.length ?? 0;
-  const here = path === "/setup" ? "/settings" : path; // Setup is part of Settings
+  const here = path in PARTS ? "/settings" : path;
   const tab = TABS.find((t) => t.to === here);
-  const title = path === "/setup" ? "Setup" : tab?.label ?? "Not found";
+  const title = PARTS[path] ?? tab?.label ?? "Not found";
 
   // Moving to another screen: name it, and start screen readers and the keyboard at its top.
   const main = useRef<HTMLElement>(null);
@@ -41,6 +45,8 @@ export function App() {
     const t = setTimeout(dismiss, SKIP_UNDO_MS);
     return () => clearTimeout(t);
   }, [notice, dismiss]);
+
+  if (unpaired) return <Pair onPaired={() => void refresh()} />;
 
   return (
     <div className="app">
@@ -77,6 +83,7 @@ export function App() {
         {data && path === "/tasks" && <TasksScreen actions={actions} />}
         {data && path === "/settings" && <SettingsScreen data={data} actions={actions} />}
         {data && path === "/setup" && <SetupScreen data={data} actions={actions} />}
+        {data && path === "/phone" && <PhoneScreen actions={actions} />}
         {!tab && <Card><EmptyState title="Nothing here"><Link to="/">Go to Home</Link></EmptyState></Card>}
       </main>
 

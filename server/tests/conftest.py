@@ -28,6 +28,12 @@ def temp_config(tmp_path, monkeypatch):
     return d
 
 
+@pytest.fixture(autouse=True)
+def no_real_tailscale(monkeypatch):
+    """Tests never look at or change this computer's Tailscale."""
+    monkeypatch.setattr("aide.tailscale.exe", lambda: None)
+
+
 @pytest.fixture
 def samples():
     return json.loads(FIXTURES.read_text(encoding="utf-8"))

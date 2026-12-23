@@ -8,6 +8,7 @@ import { useLoad } from "../../app/useLoad";
 import { Badge, Button, Card, Checkbox, EmptyState, IconButton, Segmented } from "../../design/components";
 import { StudyPanel } from "../study/StudyPanel";
 import { DeadlineSheet } from "./DeadlineSheet";
+import { QuickAdd } from "./QuickAdd";
 import { groupDeadlines } from "./groups";
 
 export function TasksScreen({ actions }: { actions: Actions }) {
@@ -44,7 +45,8 @@ function DuePanel({ actions }: { actions: Actions }) {
 
   return (
     <>
-      <Button icon="plus" variant="primary" onClick={() => setEditing("new")}>Add something due</Button>
+      <QuickAdd actions={actions} onAdded={reload} />
+      <Button icon="plus" onClick={() => setEditing("new")}>Add something due</Button>
       {groups.length === 0 && (
         <Card><EmptyState icon="calendar" title="Nothing due">Exams and deadlines in your messages show up here on their own.</EmptyState></Card>
       )}

@@ -12,6 +12,7 @@ import { FileButton } from "./FileButton";
 
 export function SetupScreen({ data, actions }: { data: Data; actions: Actions }) {
   const { setup, profile } = data;
+  const { laptop } = data.health;
   return (
     <>
       <header className="screen-head">
@@ -23,7 +24,17 @@ export function SetupScreen({ data, actions }: { data: Data; actions: Actions })
       <Step title="About you" state={setup.about.state} detail={setup.about.detail}>
         {setup.about.state !== "done" && <AboutForm profile={profile} actions={actions} />}
       </Step>
-      <GmailStep gmail={setup.gmail} actions={actions} />
+      <GmailStep gmail={setup.gmail} actions={actions} laptop={laptop} />
+      {laptop && <PhoneStep />}
+      <Step title="Your Aide 1 data" state={setup.data.state} detail={setup.data.detail}>
+        {setup.data.state === "todo" && laptop && (
+          <details>
+            <summary>How to bring it over</summary>
+            <p className="hint">Open a terminal in the <code>server</code> folder and run:</p>
+            <p><code>.venv\Scripts\python -m aide.import_aide1</code></p>
+          </details>
+        )}
+      </Step>
     </>
   );
 }
@@ -59,7 +70,7 @@ function ClaudeStep({ setup }: { setup: SetupStep }) {
             <li>Create a key at <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noreferrer">console.anthropic.com</a> and copy it.</li>
             <li>In Windows, press Start, type "environment variables" and open <strong>Edit environment variables for your account</strong>.</li>
             <li>Choose New. Name: <code>ANTHROPIC_API_KEY</code>. Value: your key.</li>
-            <li>Close Aide's window and start it again.</li>
+            <li>In the Start menu, open <strong>Stop Aide</strong>, then <strong>Aide</strong>.</li>
           </ol>
           <p className="hint">Aide never asks for the key here, and never stores it.</p>
         </details>
@@ -73,7 +84,21 @@ const GMAIL_STATE: Record<GmailSetup["state"], SetupStep["state"]> = {
   connected: "done", needs_file: "todo", needs_signin: "todo", waiting: "todo", problem: "problem",
 };
 
-function GmailStep({ gmail, actions }: { gmail: GmailSetup; actions: Actions }) {
+/** Loaded once per visit: it asks Tailscale, which is too slow to do every few seconds. */
+function PhoneStep() {
+  const { value: p, error } = useLoad(api.phone);
+  const n = p?.devices.length ?? 0;
+  const ready = p?.state === "on" && n > 0;
+  const detail = error ?? (!p ? "Checking…" : ready ? `On, with ${n} paired ${n === 1 ? "phone" : "phones"}.`
+    : p.state === "on" ? "On, but no phone is paired yet." : p.detail);
+  return (
+    <Step title="Phone" state={error ? "problem" : ready ? "done" : "todo"} detail={detail}>
+      <div><Link to="/phone" className="btn btn-secondary btn-sm">Open Phone</Link></div>
+    </Step>
+  );
+}
+
+function GmailStep({ gmail, actions, laptop }: { gmail: GmailSetup; actions: Actions; laptop: boolean }) {
   const [asking, setAsking] = useState(false);
   const { refresh } = actions;
   useEffect(() => {
@@ -85,6 +110,11 @@ function GmailStep({ gmail, actions }: { gmail: GmailSetup; actions: Actions }) 
   const signIn = () => void actions.run(api.gmailSignIn);
   const file = (label: string) => (
     <FileButton label={label} onError={actions.say} onFile={(_, data) => void actions.run(() => api.gmailFile(data))} />
+  );
+  if (!laptop) return (
+    <Step title="Gmail" state={GMAIL_STATE[gmail.state]} detail={gmail.detail}>
+      <p className="hint">You can connect or disconnect Gmail on your laptop.</p>
+    </Step>
   );
   return (
     <Step title="Gmail" state={GMAIL_STATE[gmail.state]} detail={gmail.detail}>

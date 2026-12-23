@@ -2,7 +2,7 @@
 schema; `python -m aide.export_types` turns that into web/src/api/schema.ts, so app and server can't disagree."""
 from __future__ import annotations
 
-from typing import Literal, TypedDict
+from typing import Literal, NotRequired, TypedDict
 
 Approval = TypedDict("Approval", {
     "id": int, "messageId": int, "channel": str, "from": str, "original": str, "draft": str, "tone": str,
@@ -81,10 +81,13 @@ class Profile(TypedDict):
 
 class Health(TypedDict):
     ok: bool
+    app: str  # tells the launcher this is Aide 2
+    pid: int
     drafter: str
     model: str | None
     gmail: bool
     undoSeconds: float
+    laptop: bool  # false on a paired phone
 
 
 Activity = TypedDict("Activity", {
@@ -151,3 +154,25 @@ class Setup(TypedDict):
     claude: SetupStep
     about: SetupStep
     gmail: GmailSetup
+    data: SetupStep  # replies and examples brought over from Aide 1
+
+
+class Device(TypedDict):
+    id: str
+    name: str
+    created: str
+
+
+class PhoneAccess(TypedDict):
+    state: Literal["missing", "signed_out", "off", "on", "error"]
+    host: str | None
+    detail: str
+    url: str | None
+    devices: list[Device]
+    problem: NotRequired[str]
+    problemUrl: NotRequired[str | None]
+
+
+class PairingCode(TypedDict):
+    pin: str
+    expires: str

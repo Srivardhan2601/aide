@@ -103,3 +103,13 @@ code { padding: 1px 6px; border-radius: var(--radius-sm); background: var(--surf
 .learned { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) 0; overflow-wrap: anywhere; }
 .learned + .learned { border-top: 1px solid var(--border); }
 .learned > div { min-width: 0; }
+
+.quick-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--space-3); }
+
+/* ---------- Phone access and pairing ---------- */
+.phone-step { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+.address { overflow-wrap: anywhere; }
+.pair-head { justify-items: center; text-align: center; }
+.qr { display: block; width: min(220px, 100%); margin: 0 auto; border-radius: var(--radius-md); }
+.pair-code { display: grid; justify-items: center; gap: var(--space-1); padding: var(--space-4); border-radius: var(--radius-md); background: var(--surface-2); }
+.pair-code strong { font: 700 var(--text-3xl) / 1.1 var(--font-score); letter-spacing: 0.12em; }

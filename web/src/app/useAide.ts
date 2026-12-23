@@ -20,6 +20,7 @@ const message = (e: unknown) => (e instanceof ApiError ? e.message : "Something 
 export function useAide() {
   const [data, setData] = useState<Data | null>(null);
   const [offline, setOffline] = useState<string | null>(null);
+  const [unpaired, setUnpaired] = useState(false); // a phone this laptop doesn't know
   const [notice, setNotice] = useState<Notice | null>(null);
   const [skipped, setSkipped] = useState<ReadonlySet<number>>(new Set());
   const latest = useRef(0);
@@ -34,8 +35,11 @@ export function useAide() {
       if (mine !== latest.current) return;
       setData({ pending, sending, snoozed, brief, stats, profile, health, setup });
       setOffline(null);
+      setUnpaired(false);
     } catch (e) {
-      if (mine === latest.current) setOffline(message(e));
+      if (mine !== latest.current) return;
+      if (e instanceof ApiError && e.status === 401) setUnpaired(true);
+      else setOffline(message(e));
     }
   }, []);
 
@@ -133,7 +137,7 @@ export function useAide() {
     () => data && { ...data, pending: data.pending.filter((a) => !skipped.has(a.id)) },
     [data, skipped],
   );
-  return { data: shown, offline, notice, dismiss, refresh, actions };
+  return { data: shown, offline, unpaired, notice, dismiss, refresh, actions };
 }
 
 export type Actions = ReturnType<typeof useAide>["actions"];

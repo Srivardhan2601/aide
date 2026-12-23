@@ -79,8 +79,10 @@ Decisions:
   Wi-Fi or mobile data, with a real HTTPS certificate. No home CA, no firewall rules, no McAfee changes.
 - Aide still runs only on your laptop; nothing is exposed to the internet. The laptop must be on.
 - Security change: requests through Tailscale arrive from `localhost`, so "is local" is no longer enough.
-  Every device, including the laptop, gets a device pass; only the laptop's browser can use
-  laptop-only settings (backup, auto-send, pairing). Spelled out and tested before release.
+  Tailscale always adds forwarding headers and keeps the address used, so anything forwarded, or not
+  addressed to localhost, counts as remote: it needs a device pass and can't use laptop-only settings
+  (backup, auto-send, pairing). The laptop itself needs no pass. Tailscale Funnel (public internet) is
+  refused. See `server/aide/api/security.py` and `tests/test_phone.py`.
 - Installable PWA with notifications and the mic working on the phone.
 
 ### 4.4 Smarter study help
@@ -132,8 +134,8 @@ replace it.
 |---|---|
 | 0. Foundation ✔ | New folders, server modules, trust core + its tests ported, database migrations, one check command |
 | 1. Design system (cricket theme, approved) ✔ | Tokens, components, design page (Sri approves the look) |
-| 2. Core app (server ✔, data import ✔, Home ✔, Approvals ✔, Tasks ✔, Settings ✔, Setup ✔; `install.cmd` next) | Home, Approvals, Tasks, Settings, Setup screen on the new stack, Gmail working, **your Aide 1 data imported**, `install.cmd`. **Aide 2 replaces Aide 1 here** |
-| 3. Phone anywhere | Tailscale setup, device passes for every device, PWA |
+| 2. Core app (server ✔, data import ✔, screens ✔, Setup screen ✔, install.cmd ✔ run on Windows; in-app Gmail sign-in ✔; live Gmail test next) | Home, Approvals, Tasks, Settings, Setup screen on the new stack, Gmail working, **your Aide 1 data imported**, `install.cmd`. **Aide 2 replaces Aide 1 here** |
+| 3. Phone anywhere (built ✔; test on a real phone next) | Tailscale setup, device passes for every device, PWA |
 | 4. Google Calendar | Read schedule, real availability, approved calendar adds |
 | 5. Telegram | Real chats through the shared channel interface |
 | 6. Study help | Notes, quiz mode (typed + voice), weak-topic tracking |

@@ -3,11 +3,12 @@ import { useEffect, useRef, useState } from "react";
 import type { Approval } from "../../api/schema";
 import { channelName, when } from "../../app/format";
 import type { Actions } from "../../app/useAide";
-import { Avatar, Badge, BallSpinner, Button, Card, SixHit, TextArea, UndoDelivery } from "../../design/components";
+import { Avatar, Badge, Button, Card, SixHit, TextArea, ThirdUmpire, UndoDelivery } from "../../design/components";
 import { ChangeSheet, type Change } from "./ChangeSheet";
 import { LaterSheet } from "./LaterSheet";
 
 const SIX_MS = 650; // as long as the six in motion.css
+const SKIP_MS = 420; // as long as left-alone in motion.css
 const CONFIDENCE = { high: "High confidence", medium: "Worth a look", low: "Needs you" } as const;
 const TONE = { high: "success", medium: "warn", low: "ball" } as const;
 
@@ -17,7 +18,7 @@ type Props = { approval: Approval; actions: Actions; connected: boolean; examDat
 
 export function ApprovalCard({ approval: a, actions, connected, examDate, seam }: Props) {
   const [draft, setDraft] = useState(a.draft);
-  const [busy, setBusy] = useState<"approving" | "drafting" | null>(null);
+  const [busy, setBusy] = useState<"approving" | "drafting" | "skipping" | null>(null);
   const [sheet, setSheet] = useState<"later" | "change" | null>(null);
   const saved = useRef(a.draft); // the server's version, to tell your typing from its updates
   const saving = useRef<Promise<unknown>>(Promise.resolve());
@@ -41,6 +42,12 @@ export function ApprovalCard({ approval: a, actions, connected, examDate, seam }
     setBusy(null);
   };
 
+  const skip = async () => {
+    setBusy("skipping");
+    await new Promise((r) => setTimeout(r, reducedMotion() ? 0 : SKIP_MS)); // left alone, outside off stump
+    actions.skip(a);
+  };
+
   const change = async (c: Change) => {
     setSheet(null);
     setBusy("drafting");
@@ -52,7 +59,7 @@ export function ApprovalCard({ approval: a, actions, connected, examDate, seam }
   };
 
   return (
-    <Card seam={seam} className={busy === "approving" ? "card-leaving" : ""} aria-label={`Reply to ${a.from}`}>
+    <Card seam={seam} className={busy === "approving" ? "card-leaving" : busy === "skipping" ? "card-left-alone" : ""} aria-label={`Reply to ${a.from}`}>
       <SixHit play={busy === "approving"} />
       <div className="reply-head">
         <Avatar name={a.from} />
@@ -66,9 +73,11 @@ export function ApprovalCard({ approval: a, actions, connected, examDate, seam }
         </div>
       </div>
       <p className="reply-quote">{a.original}</p>
-      <TextArea label="Aide's draft" value={draft} maxLength={10_000} onChange={(e) => setDraft(e.target.value)} onBlur={save}
-        disabled={busy !== null} error={draft.trim() ? undefined : "Write a reply, or skip this one."}
-        hint={a.reason || undefined} />
+      <ThirdUmpire reviewing={busy === "drafting"}>
+        <TextArea label="Aide's draft" value={draft} maxLength={10_000} onChange={(e) => setDraft(e.target.value)} onBlur={save}
+          disabled={busy !== null} error={draft.trim() ? undefined : "Write a reply, or skip this one."}
+          hint={a.reason || undefined} />
+      </ThirdUmpire>
       {!connected && (
         <p className="reply-note">
           {a.channel === "gmail" ? "Gmail isn't connected, so this can't be sent yet. Connect it in Settings, under Setup."
@@ -76,9 +85,8 @@ export function ApprovalCard({ approval: a, actions, connected, examDate, seam }
         </p>
       )}
       <div className="reply-actions">
-        {busy === "drafting" && <BallSpinner label="Drafting…" />}
         <Button variant="ghost" icon="clock" disabled={busy !== null} onClick={() => setSheet("later")}>Later</Button>
-        <Button variant="ghost" disabled={busy !== null} onClick={() => actions.skip(a)}>Skip</Button>
+        <Button variant="ghost" disabled={busy !== null} onClick={() => void skip()}>Skip</Button>
         <Button icon="pencil" disabled={busy !== null || !draft.trim()} onClick={() => setSheet("change")}>Change</Button>
         <Button variant="primary" icon="send" disabled={busy !== null || !draft.trim()} onClick={approve}>Approve</Button>
       </div>

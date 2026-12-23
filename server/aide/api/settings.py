@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 from datetime import datetime
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
@@ -21,7 +22,7 @@ router = APIRouter(prefix="/api")
 BACKUP_VERSION = 1
 BACKUP_TABLES = ["messages", "approvals", "sent", "daily_stats", "learned_examples", "food_orders", "deadlines",
                  "gmail_links", "kv", "study_subjects", "study_sessions", "people"]
-PRIVATE_KV = {"pair_pin", "devices"}  # device pairing secrets never leave this computer
+PRIVATE_KV = {"pair_pin", "devices", "phone_host", "push_keys", "push_subs"}  # never leave this computer
 CONFIG_FILES = ["style_profile.json", "rules.json", "food_profile.json"]
 
 
@@ -44,9 +45,10 @@ class AutoSendIn(BaseModel):
 
 
 @router.get("/health")
-def health(s: Svc) -> Health:
-    return {"ok": True, "drafter": s.drafter.kind, "model": s.settings.model if s.drafter.kind == "claude" else None,
-            "gmail": s.gmail is not None, "undoSeconds": s.settings.undo_seconds}
+def health(s: Svc, request: Request) -> Health:
+    return {"ok": True, "app": "aide2", "pid": os.getpid(), "drafter": s.drafter.kind,
+            "model": s.settings.model if s.drafter.kind == "claude" else None, "gmail": s.gmail is not None,
+            "undoSeconds": s.settings.undo_seconds, "laptop": not request.state.remote}
 
 
 @router.get("/sent")

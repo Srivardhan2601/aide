@@ -70,6 +70,12 @@ export type Deadline = {
   done: boolean;
 };
 
+export type Device = {
+  id: string;
+  name: string;
+  created: string;
+};
+
 export type ExamSuggestion = {
   title: string;
   dueDate: string;
@@ -83,10 +89,13 @@ export type GmailSetup = {
 
 export type Health = {
   ok: boolean;
+  app: string;
+  pid: number;
   drafter: string;
   model: string | null;
   gmail: boolean;
   undoSeconds: number;
+  laptop: boolean;
 };
 
 export type Learned = {
@@ -98,6 +107,21 @@ export type Learned = {
   aiDraft: string;
   reply: string;
   at: string;
+};
+
+export type PairingCode = {
+  pin: string;
+  expires: string;
+};
+
+export type PhoneAccess = {
+  state: "missing" | "signed_out" | "off" | "on" | "error";
+  host: string | null;
+  detail: string;
+  url: string | null;
+  devices: Device[];
+  problem?: string;
+  problemUrl?: string | null;
 };
 
 export type Profile = {
@@ -128,6 +152,7 @@ export type Setup = {
   claude: SetupStep;
   about: SetupStep;
   gmail: GmailSetup;
+  data: SetupStep;
 };
 
 export type SetupStep = {

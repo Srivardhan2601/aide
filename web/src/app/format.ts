@@ -40,7 +40,7 @@ export function minutes(m: number): string {
   return h && m % 60 ? `${h} hr ${m % 60} min` : h ? `${h} hr` : `${m} min`;
 }
 
-const CHANNELS: Record<string, string> = {
+export const CHANNELS: Record<string, string> = {
   gmail: "Gmail", outlook: "Outlook", whatsapp: "WhatsApp", instagram: "Instagram", x: "X",
   telegram: "Telegram", slack: "Slack", linkedin: "LinkedIn", calendar: "Calendar",
 };

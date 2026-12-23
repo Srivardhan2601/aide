@@ -13,6 +13,16 @@ test("a deadline can be added, edited, finished and removed", async ({ page, req
   const coming = page.getByRole("region", { name: "Coming up" });
   await expect(coming.getByText("Lab record")).toBeVisible();
 
+  // The same thing, typed the way you'd say it.
+  await page.getByLabel("Quick add").fill("no date here");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByText(/No date found/)).toBeVisible();
+  await page.getByLabel("Quick add").fill("OS assignment due tomorrow 5pm");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByText(/^Added: .*Tomorrow/)).toBeVisible();
+  for (const d of await (await request.get("/api/deadlines")).json()) if (d.title !== "Lab record") await request.delete(`/api/deadlines/${d.id}`);
+  await page.reload();
+
   await page.getByRole("button", { name: "Edit Lab record" }).click();
   await page.getByLabel("What").fill("DBMS lab record");
   await page.getByLabel("Time (optional)").fill("17:00");
@@ -48,6 +58,7 @@ test("an exam becomes a study plan, and removing it asks first", async ({ page }
 });
 
 test("settings are saved and still there after a reload", async ({ page, request }) => {
+  await request.patch("/api/profile", { data: { formOfAddress: "Boss" } }); // the phone run may have saved "Sri" already
   await page.goto("/settings");
   await page.getByLabel("What should Aide call you?").fill("Sri");
   await page.getByRole("region", { name: "About you" }).getByRole("button", { name: /save/i }).click();
@@ -110,7 +121,14 @@ test("setup says what's missing and refuses the wrong Google file", async ({ pag
   await expect(page.getByRole("button", { name: "Sign in to Google" })).toBeVisible();
 });
 
-for (const path of ["/tasks", "/settings", "/setup"])
+test("phone access says what's missing", async ({ page }) => {
+  await page.goto("/settings");
+  await page.getByRole("link", { name: "Open Phone" }).click();
+  await expect(page.getByText("Tailscale isn't installed on this laptop.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Pair a phone" })).toBeHidden();
+});
+
+for (const path of ["/tasks", "/settings", "/setup", "/phone"])
   test(`${path} fits the screen`, async ({ page }) => {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
