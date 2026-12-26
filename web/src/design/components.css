@@ -20,7 +20,7 @@
 .btn-danger { background: var(--ball); color: var(--on-ball); }
 
 .icon-btn {
-  display: inline-grid; place-items: center; width: var(--tap); height: var(--tap);
+  display: inline-grid; place-items: center; flex: none; width: var(--tap); height: var(--tap);
   border: 0; border-radius: var(--radius-md); background: transparent; color: var(--text-2);
   transition: background var(--ease), color var(--ease);
 }

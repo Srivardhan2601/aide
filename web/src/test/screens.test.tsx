@@ -47,6 +47,18 @@ describe("ApprovalCard", () => {
     render(<ApprovalCard approval={{ ...approval, channel: "telegram" }} actions={fakes()} connected={false} />);
     expect(screen.getByText(/Telegram isn't connected yet/)).toBeTruthy();
   });
+
+  it("copies the text on screen, for apps Aide can't send on", async () => {
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    const actions = { ...fakes(), say: vi.fn() } as unknown as Actions;
+    render(<ApprovalCard approval={{ ...approval, channel: "whatsapp" }} actions={actions} connected={false} />);
+    fireEvent.change(box(), { target: { value: "On my way" } });
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Copy reply" })));
+    vi.unstubAllGlobals();
+    expect(writeText).toHaveBeenCalledWith("On my way");
+    expect(actions.say).toHaveBeenCalledWith("Copied. Paste it in WhatsApp.");
+  });
 });
 
 describe("laterOptions", () => {

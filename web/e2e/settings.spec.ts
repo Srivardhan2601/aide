@@ -82,7 +82,7 @@ test("settings are saved and still there after a reload", async ({ page, request
 
 test("auto-send is off, and turning it on asks first", async ({ page, request }) => {
   await page.goto("/settings");
-  const toggle = page.getByRole("switch");
+  const toggle = page.getByRole("switch", { name: "Send simple replies without asking" });
   await expect(toggle).not.toBeChecked();
   await toggle.click();
   await page.getByRole("button", { name: "Cancel" }).click();
@@ -122,6 +122,11 @@ test("setup says what's missing and refuses the wrong Google file", async ({ pag
 });
 
 test("phone access says what's missing", async ({ page }) => {
+  // Say Tailscale is missing, so this passes on a laptop that has it.
+  await page.route("**/api/phone", async (route) => {
+    const now = await (await route.fetch()).json();
+    await route.fulfill({ json: { ...now, state: "missing", host: null, detail: "Tailscale isn't installed on this laptop." } });
+  });
   await page.goto("/settings");
   await page.getByRole("link", { name: "Open Phone" }).click();
   await expect(page.getByText("Tailscale isn't installed on this laptop.")).toBeVisible();

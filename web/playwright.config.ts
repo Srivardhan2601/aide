@@ -1,5 +1,5 @@
 // End-to-end tests: the built app and the real server, with a throwaway database and the template drafter.
-// First time only: npx playwright install chromium
+// First time only: npx playwright install chromium. Or use the Chrome you have: AIDE_E2E_CHANNEL=chrome
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -13,7 +13,7 @@ const port = Number(process.env.AIDE_E2E_PORT ?? 8123); // not 8000, so it never
 export default defineConfig({
   testDir: "e2e",
   workers: 1, // one server, one queue: the tests take turns
-  use: { baseURL: `http://127.0.0.1:${port}` },
+  use: { baseURL: `http://127.0.0.1:${port}`, channel: process.env.AIDE_E2E_CHANNEL },
   projects: [
     { name: "phone", use: { ...devices["Pixel 7"] } },
     { name: "laptop", use: { ...devices["Desktop Chrome"] } },

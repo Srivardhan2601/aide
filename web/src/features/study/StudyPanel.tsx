@@ -29,9 +29,9 @@ export function StudyPanel({ actions }: { actions: Actions }) {
       <Button icon="plus" variant="primary" onClick={() => setEditing({})}>Add an exam to study for</Button>
       {study.warnings.map((w) => <p key={w} className="banner" role="status">{w}</p>)}
       {study.suggestions.length > 0 && (
-        <Card aria-label="Found in your messages">
+        <Card aria-label="From your tasks">
           {study.suggestions.map((s) => (
-            <ListRow key={s.title + s.dueDate} title={s.title} subtitle={`Found in your messages · ${day(s.dueDate)}`}
+            <ListRow key={s.title + s.dueDate} title={s.title} subtitle={`From your tasks · ${day(s.dueDate)}`}
               trailing={<Button size="sm" onClick={() => setEditing({ name: s.title, examDate: s.dueDate })}>Plan it</Button>} />
           ))}
         </Card>

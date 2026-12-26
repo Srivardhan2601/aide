@@ -66,6 +66,7 @@
   white-space: pre-wrap; overflow-wrap: anywhere; max-height: 40vh; overflow: auto;
 }
 .reply-note { margin-top: var(--space-2); font-size: var(--text-xs); color: var(--willow); }
+.reply-note + .btn { margin-top: var(--space-2); }
 .reply-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-4); }
 .reply-actions .ball-spinner { margin-right: auto; }
 @media (max-width: 559px) {

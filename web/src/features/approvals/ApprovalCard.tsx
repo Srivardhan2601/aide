@@ -48,6 +48,11 @@ export function ApprovalCard({ approval: a, actions, connected, examDate, seam }
     actions.skip(a);
   };
 
+  const copy = () => navigator.clipboard.writeText(draft).then(
+    () => actions.say(`Copied. Paste it in ${channelName(a.channel)}.`),
+    () => actions.say("Couldn't copy. Select the text and copy it yourself."),
+  );
+
   const change = async (c: Change) => {
     setSheet(null);
     setBusy("drafting");
@@ -83,6 +88,9 @@ export function ApprovalCard({ approval: a, actions, connected, examDate, seam }
           {a.channel === "gmail" ? "Gmail isn't connected, so this can't be sent yet. Connect it in Settings, under Setup."
             : `${channelName(a.channel)} isn't connected yet, so approving saves this reply but doesn't send it.`}
         </p>
+      )}
+      {!connected && a.channel !== "gmail" && (
+        <Button size="sm" disabled={busy !== null || !draft.trim()} onClick={() => void copy()}>Copy reply</Button>
       )}
       <div className="reply-actions">
         <Button variant="ghost" icon="clock" disabled={busy !== null} onClick={() => setSheet("later")}>Later</Button>
